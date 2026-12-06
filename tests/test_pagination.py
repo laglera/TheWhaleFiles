@@ -43,3 +43,31 @@ class PaginationTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SearchTests(unittest.TestCase):
+    """El buscador entiende lo que enseña la web, no sólo lo que guarda la base."""
+
+    def setUp(self):
+        self.db = memory_session()
+        self.person = seed_declarant(self.db, trades=4)  # compras y ventas de ACME
+
+    def tearDown(self):
+        self.db.close()
+
+    def search(self, query):
+        page = main.home(make_request("/", f"q={query}".encode()), self.db, q=query)
+        return page.context
+
+    def test_types_in_the_language_of_the_page(self):
+        sales = self.search("venta")
+        self.assertEqual(sales["total_trades"], 2)
+        self.assertEqual(sales["side_counts"]["sell"], 2)
+        self.assertEqual(self.search("compras")["side_counts"]["buy"], 2)
+        self.assertEqual(self.search("sell")["side_counts"]["sell"], 2)
+
+    def test_the_company_name(self):
+        self.assertEqual(self.search("acme corp")["total_trades"], 4)
+
+    def test_nothing_unrelated(self):
+        self.assertEqual(self.search("zzz")["total_trades"], 0)

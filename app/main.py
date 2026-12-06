@@ -31,6 +31,7 @@ from app.models import Politician, Ticker, Trade
 from app.prices import provider_name as price_source
 from app.performance import load_performance
 from app.prices import value_derivatives, value_holdings
+from app.profiles import clean_author
 from app.runtime import is_serverless, utcnow
 from app.scheduler import polling_enabled, start_polling_loop, stop_polling_loop
 from app.security import rate_limit_middleware, require_admin, security_headers_middleware
@@ -158,6 +159,52 @@ OPEN_MARKET_VOLUME = func.coalesce(
     func.sum(case((OPEN_MARKET, Trade.amount), else_=0.0)), 0.0
 )
 OPEN_MARKET_COUNT = func.coalesce(func.sum(case((OPEN_MARKET, 1), else_=0)), 0)
+
+
+def _type_search_aliases() -> dict[str, tuple[str, ...]]:
+    """Etiqueta que enseña la web (en cada idioma) → tipos tal como se guardan.
+
+    Los tipos se guardan en inglés ("Purchase", "Option exercise") y la web
+    los escribe traducidos: buscar "compra" o "venta", que es lo que se lee
+    en pantalla, no encontraba nada.
+    """
+    from app.i18n import LANGS
+
+    aliases: dict[str, set[str]] = {}
+    for lang in LANGS:
+        t = get_translations(lang)
+        aliases.setdefault(t["side_buy"].lower(), set()).update(BUY_TYPES)
+        aliases.setdefault(t["side_sell"].lower(), set()).update(SELL_TYPES)
+        for stored, kind in TRADE_KINDS.items():
+            aliases.setdefault(t[f"kind_{kind}"].lower(), set()).add(stored)
+    return {label: tuple(sorted(types)) for label, types in aliases.items()}
+
+
+TYPE_SEARCH_ALIASES = _type_search_aliases()
+
+
+def search_condition(value: str):
+    """Persona, ticker, empresa o tipo de operación que contengan `value`."""
+    conditions = [
+        func.lower(Politician.name).contains(value),
+        func.lower(Trade.trade_type).contains(value),
+        func.lower(Ticker.symbol).contains(value),
+        func.lower(Ticker.name).contains(value),
+    ]
+    # "compra", "ventas", "donación"…: también el plural o el principio de la
+    # palabra, a partir de tres letras.
+    if len(value) >= 3:
+        types = {
+            stored
+            for label, stored_types in TYPE_SEARCH_ALIASES.items()
+            if label.startswith(value) or value.startswith(label)
+            for stored in stored_types
+        }
+        if types:
+            conditions.append(_LOWER_TYPE.in_(sorted(types)))
+            if any(stored in SELL_TYPES for stored in types):
+                conditions.append(_LOWER_TYPE.like("sale%"))
+    return or_(*conditions)
 
 
 def published():
@@ -327,7 +374,7 @@ def photo_credit(name: str) -> Optional[str]:
     entry = remote_photo_index().get(name or "")
     if not entry or not entry.get("license"):
         return None
-    author = entry.get("author") or "Wikimedia Commons"
+    author = clean_author(entry.get("author")) or "Wikimedia Commons"
     return f"{author} · {entry['license']}"
 
 
@@ -415,6 +462,7 @@ templates.env.filters["short_money"] = short_money
 templates.env.filters["photo_url"] = photo_url
 templates.env.filters["photo_url_lg"] = photo_url_lg
 templates.env.filters["photo_credit"] = photo_credit
+templates.env.filters["clean_author"] = clean_author
 
 LANG_COOKIE = "twf_lang"
 
@@ -664,13 +712,7 @@ def home(
     if scope_filters:
         trade_query = trade_query.where(*scope_filters)
     if search_value:
-        trade_query = trade_query.where(
-            or_(
-                func.lower(Politician.name).contains(search_value),
-                func.lower(Trade.trade_type).contains(search_value),
-                func.lower(Ticker.symbol).contains(search_value),
-            )
-        )
+        trade_query = trade_query.where(search_condition(search_value))
 
     recent_trades = db.scalars(
         trade_query.order_by(Trade.reported_date.desc(), Trade.id.desc()).limit(12)

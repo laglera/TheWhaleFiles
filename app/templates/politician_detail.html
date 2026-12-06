@@ -33,10 +33,10 @@
           <p class="portrait__credit">
             {% if politician.photo_source_url %}
             <a href="{{ politician.photo_source_url }}" target="_blank" rel="noopener noreferrer">
-              {{ t.profile_photo_credit.format(author=politician.photo_author or 'Wikimedia Commons', license=politician.photo_license) }}
+              {{ t.profile_photo_credit.format(author=politician.photo_author|clean_author or 'Wikimedia Commons', license=politician.photo_license) }}
             </a>
             {% else %}
-            {{ t.profile_photo_credit.format(author=politician.photo_author or 'Wikimedia Commons', license=politician.photo_license) }}
+            {{ t.profile_photo_credit.format(author=politician.photo_author|clean_author or 'Wikimedia Commons', license=politician.photo_license) }}
             {% endif %}
           </p>
           {% endif %}
@@ -116,7 +116,7 @@
           {# Lo que no entra en el volumen, con su cifra: una concesión de
              $141B no es una compra, pero callarla también desinforma. #}
           {% if side_volume.other %}
-          <small>{{ t.stat_non_market.format(amount=ui.money(side_volume.other), n='{:,.0f}'.format(side_counts.other)) }}</small>
+          <small>{{ t['stat_non_market_1' if side_counts.other == 1 else 'stat_non_market_n'].format(amount=ui.money(side_volume.other), n='{:,.0f}'.format(side_counts.other)) }}</small>
           {% endif %}
         </div>
         <div class="metric">

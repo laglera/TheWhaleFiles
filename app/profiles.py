@@ -233,6 +233,23 @@ def commons_image_url(filename: str, width: int = 600) -> str:
     return f"https://commons.wikimedia.org/wiki/Special:FilePath/{quoted}?width={width}"
 
 
+
+def clean_author(raw: Optional[str]) -> Optional[str]:
+    """Autor de una foto de Commons, legible, o None si no consta.
+
+    El campo viene como HTML (enlaces al perfil del fotógrafo) y, cuando no se
+    sabe, como "Unknown author" repetido por la plantilla de Commons: la ficha
+    acababa diciendo "Foto: Unknown author Unknown author", en inglés y dos
+    veces. Sin autor, el crédito cae a "Wikimedia Commons".
+    """
+    if not raw:
+        return None
+    author = re.sub(r"<[^>]+>", " ", raw)
+    author = re.sub(r"\s+", " ", author).strip()
+    if not author or author.lower().startswith("unknown"):
+        return None
+    return author
+
 def fetch_photo_credits(filename: str) -> dict[str, Optional[str]]:
     """Autor y licencia del retrato: sin esto no se puede publicar la foto."""
     empty: dict[str, Optional[str]] = {"author": None, "license": None, "source_url": None}
@@ -253,12 +270,8 @@ def fetch_photo_credits(filename: str) -> dict[str, Optional[str]]:
         info = (page.get("imageinfo") or [{}])[0]
         metadata = info.get("extmetadata") or {}
         author = metadata.get("Artist", {}).get("value")
-        if author:
-            # El campo de autor viene como HTML (enlaces al perfil del fotógrafo).
-            author = re.sub(r"<[^>]+>", " ", author)
-            author = re.sub(r"\s+", " ", author).strip()
         return {
-            "author": author or None,
+            "author": clean_author(author),
             "license": metadata.get("LicenseShortName", {}).get("value"),
             "source_url": info.get("descriptionurl"),
         }

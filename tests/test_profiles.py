@@ -78,3 +78,12 @@ class EntityScoringTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PhotoAuthorTests(unittest.TestCase):
+    def test_an_unknown_author_is_not_printed_twice_in_english(self):
+        from app.profiles import clean_author
+
+        self.assertIsNone(clean_author("Unknown author Unknown author"))
+        self.assertIsNone(clean_author("Unknown: official portrait"))
+        self.assertEqual(clean_author('<a href="/wiki/User:G">Gage   Skidmore</a>'), "Gage Skidmore")
