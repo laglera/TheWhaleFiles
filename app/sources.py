@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 import logging
 import re
-from datetime import datetime
+from datetime import date, datetime
 from html import unescape
 from typing import Any, Optional
 from urllib.request import Request, urlopen
@@ -28,8 +28,36 @@ def _iso_from_us_date(value: Any) -> Optional[str]:
         return None
 
 
-def parse_real_dataset(raw_json: str) -> list[dict[str, Any]]:
-    """Parse a public House Stock Watcher JSON export into trade records."""
+def dataset_years(raw_json: str) -> set[int]:
+    """Años de los filings que cubre el dataset, para pedir sus índices.
+
+    Un filing se publica el mismo año de su primera notificación o el
+    siguiente, y la Cámara indexa cada filing en el año en que se presentó.
+    """
+    try:
+        payload = json.loads(raw_json or "[]")
+    except json.JSONDecodeError:
+        return set()
+    years: set[int] = set()
+    for item in payload if isinstance(payload, list) else []:
+        notified = _iso_from_us_date(item.get("disclosure_date"))
+        if notified:
+            year = int(notified[:4])
+            years.update((year, year + 1))
+    current = date.today().year
+    return {year for year in years if year <= current}
+
+
+def parse_real_dataset(
+    raw_json: str, filing_dates: Optional[dict[str, date]] = None
+) -> list[dict[str, Any]]:
+    """Operaciones del dataset público de la Cámara.
+
+    `filing_dates` es el índice oficial `filing_id` → fecha de publicación
+    (app/house_index.py). Sin él, o si el filing no aparece, se cae a la fecha
+    de notificación de la fuente, que es anterior: nunca posterior a la real.
+    """
+    filing_dates = filing_dates or {}
     try:
         payload = json.loads(raw_json or "[]")
     except json.JSONDecodeError:
@@ -51,13 +79,17 @@ def parse_real_dataset(raw_json: str) -> list[dict[str, Any]]:
         # inferior, y la misma operación valía 15.001 o 32.500 según el caso.
         amount = congress_amount(item.get("amount"), item.get("amount_mid"))
 
-        # `disclosure_date` es cuándo se hizo público el filing y
-        # `transaction_date` cuándo se ejecutó la operación: son cosas
-        # distintas y la web las enseña por separado. Sin fecha de publicación
-        # el registro no se puede situar en el tiempo, así que se descarta.
-        reported_date = _iso_from_us_date(item.get("disclosure_date"))
-        if reported_date is None:
+        # `disclosure_date` NO es cuándo se publicó el filing: es la fecha de
+        # notificación de cada línea del PTR, y suele ser la misma de la
+        # operación. La publicación es una sola por filing y sale del índice
+        # oficial de la Cámara. Sin ninguna de las dos el registro no se puede
+        # situar en el tiempo, así que se descarta.
+        notified_date = _iso_from_us_date(item.get("disclosure_date"))
+        if notified_date is None:
             continue
+        filing_id = str(item.get("filing_id") or "").strip()
+        filed = filing_dates.get(filing_id)
+        reported_date = filed.isoformat() if filed else notified_date
         transaction_date = _iso_from_us_date(item.get("transaction_date"))
 
         # El district viene como "PA16": los dos primeros caracteres son el estado.
@@ -71,6 +103,8 @@ def parse_real_dataset(raw_json: str) -> list[dict[str, Any]]:
                 "trade_type": trade_type.title(),
                 "amount": float(amount),
                 "reported_date": reported_date,
+                "notified_date": notified_date,
+                "filing_id": filing_id or None,
                 "transaction_date": transaction_date,
                 "chamber": "House",
                 "state": state or "Unknown",
@@ -221,15 +255,140 @@ def normalise_congress_amounts(database_url: str | None = None) -> int:
     return fixed
 
 
+def relocate_to_filing_dates(
+    records: list[dict[str, Any]], database_url: str | None = None
+) -> dict[str, int]:
+    """Lleva a la fecha oficial del filing las operaciones ya guardadas.
+
+    Hasta ahora se guardaban con la fecha de notificación como si fuera la de
+    publicación. La fecha forma parte de la identidad de una operación, así que
+    sin este paso la siguiente ingesta las vería como nuevas y las duplicaría.
+    Se actualizan en su sitio en vez de borrarlas y reimportarlas: conservan su
+    id y su `ingested_at`, y el feed no anuncia como nuevas veinte mil
+    operaciones viejas.
+
+    Si la versión con la fecha buena ya existe —dos líneas del mismo filing con
+    notificaciones distintas que ahora son la misma—, la otra se retira.
+    """
+    from sqlalchemy import bindparam, select, update
+
+    from app.database import DATABASE_URL, get_engine, prepare_database
+    from app.ingestion import _clean_dates
+    from app.insiders import TRANSACTION_CODES
+    from app.models import Politician, Ticker, Trade
+    from app.money import money
+    from app.names import clean_person_name
+
+    stats = {"relocated": 0, "merged": 0}
+    if not any(
+        record.get("notified_date") and record["notified_date"] != record["reported_date"]
+        for record in records
+    ):
+        return stats
+
+    engine = get_engine(database_url or DATABASE_URL)
+    prepare_database(engine)
+    today = date.today()
+    with engine.begin() as connection:
+        people = dict(connection.execute(select(Politician.name, Politician.id)).all())
+        tickers = dict(connection.execute(select(Ticker.symbol, Ticker.id)).all())
+        stored = {
+            (pid, tid, kind, money(amount), reported, traded): trade_id
+            for trade_id, pid, tid, kind, amount, reported, traded in connection.execute(
+                select(
+                    Trade.id,
+                    Trade.politician_id,
+                    Trade.ticker_id,
+                    Trade.trade_type,
+                    Trade.amount,
+                    Trade.reported_date,
+                    Trade.transaction_date,
+                ).join(Politician, Politician.id == Trade.politician_id)
+                .where(Politician.category == "congress")
+            ).all()
+        }
+
+        pairs = []
+        for record in records:
+            person = people.get(clean_person_name(str(record.get("politician_name") or "")))
+            ticker = tickers.get(str(record.get("ticker") or "").strip().upper())
+            new_dates = _clean_dates(record)
+            if person is None or ticker is None or new_dates is None or not record.get("notified_date"):
+                continue
+            notified = date.fromisoformat(record["notified_date"])
+            traded = date.fromisoformat(record["transaction_date"]) if record.get("transaction_date") else None
+            # Como se guardó: sin fecha de operación si era posterior a la de
+            # notificación, que entonces hacía de publicación.
+            old_traded = traded if traded and traded <= notified and traded <= today else None
+            kind = str(record.get("trade_type") or "Unknown")
+            kind = TRANSACTION_CODES.get(kind, kind)
+            amount = money(record.get("amount"))
+            pairs.append(
+                (
+                    (person, ticker, kind, amount, notified, old_traded),
+                    (person, ticker, kind, amount, *new_dates),
+                )
+            )
+        # Una fila que ya está donde la quiere algún registro no se mueve. Es
+        # el caso de una enmienda: repite la notificación del filing original,
+        # y llevarse la fila a la fecha de la enmienda la publicaría más tarde
+        # de lo que se supo.
+        wanted = {new_key for _old, new_key in pairs}
+
+        updates: list[dict[str, Any]] = []
+        deletions: list[dict[str, Any]] = []
+        for old_key, new_key in pairs:
+            trade_id = stored.get(old_key)
+            if trade_id is None or old_key == new_key or old_key in wanted:
+                continue
+            del stored[old_key]
+            if new_key in stored:
+                deletions.append({"b_id": trade_id})
+                stats["merged"] += 1
+                continue
+            stored[new_key] = trade_id
+            updates.append({"b_id": trade_id, "b_reported": new_key[4], "b_traded": new_key[5]})
+            stats["relocated"] += 1
+
+        table = Trade.__table__
+        for start in range(0, len(deletions), 1000):
+            connection.execute(
+                table.delete().where(table.c.id == bindparam("b_id")), deletions[start : start + 1000]
+            )
+        statement = (
+            update(table)
+            .where(table.c.id == bindparam("b_id"))
+            .values(reported_date=bindparam("b_reported"), transaction_date=bindparam("b_traded"))
+        )
+        for start in range(0, len(updates), 1000):
+            connection.execute(statement, updates[start : start + 1000])
+
+    if any(stats.values()):
+        LOGGER.info("Operaciones del Congreso llevadas a la fecha oficial de su filing: %s", stats)
+    return stats
+
+
 def ingest_real_dataset(
     url: str = REAL_DATASET_URL,
     database_url: str | None = None,
     raw_json: str | None = None,
+    filing_dates: Optional[dict[str, date]] = None,
 ) -> list[dict[str, Any]]:
-    """Import a public real dataset into the app database."""
-    raw_json = raw_json if raw_json is not None else fetch_real_dataset(url)
+    """Importa el dataset público de la Cámara con la fecha oficial de cada filing.
+
+    Sin `raw_json` se descargan el dataset y los índices de filings de la
+    Cámara. Con él —pruebas, reparaciones— sólo se usa el índice que se pase:
+    nada sale a la red que no se haya pedido.
+    """
+    if raw_json is None:
+        raw_json = fetch_real_dataset(url)
+        if filing_dates is None:
+            from app.house_index import fetch_filing_dates
+
+            filing_dates = fetch_filing_dates(dataset_years(raw_json))
     normalise_congress_amounts(database_url)
-    parsed = parse_real_dataset(raw_json)
+    parsed = parse_real_dataset(raw_json, filing_dates)
+    relocate_to_filing_dates(parsed, database_url)
     return load_trade_records_into_db(
         parsed,
         database_url=database_url,

@@ -127,6 +127,14 @@ class LagTests(unittest.TestCase):
         db.flush()
         page = main.politician_detail_page(make_request(f"/politicians/{person.id}"), person.id, db)
         db.close()
-        self.assertEqual(page.context["average_lag"], 35)
+        self.assertEqual(page.context["typical_lag"], 35)
         self.assertEqual(page.context["late_filings"], 1)
-        self.assertIn("declarada 60 días después", page.body.decode())
+        html = page.body.decode()
+        self.assertIn("declarada 60 días después", html)
+        self.assertIn("Suele declarar 35 días después de operar", html)
+
+    def test_one_day_and_the_same_day_read_as_such(self):
+        t = main.get_translations("es")
+        self.assertEqual(main.days_text(t, "trade_lag", 1), "declarada 1 día después")
+        self.assertEqual(main.days_text(t, "trade_lag", 0), "declarada el mismo día")
+        self.assertEqual(main.days_text(t, "stat_lag", 12), "Suele declarar 12 días después de operar")

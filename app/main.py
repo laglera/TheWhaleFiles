@@ -174,9 +174,12 @@ def published():
 LEGAL_DEADLINE_DAYS = 45
 
 
-# Más de un año entre operar y declarar casi nunca es un retraso de verdad:
-# suele ser el año mal escrito en el filing (una operación "de 2015"
-# declarada en 2025). Se marca como dudosa y no entra en el retraso medio.
+# Más de un año entre operar y declarar. Con la fecha oficial de cada filing
+# suele ser un retraso real —hay congresistas que declararon de golpe años de
+# operaciones—, pero también puede ser el año mal escrito en el filing (una
+# operación "de 2015" declarada en 2025). Cuenta como fuera de plazo y se
+# marca para que se compruebe en la fuente; esconderlo escondía a quien más
+# incumple.
 SUSPECT_LAG_DAYS = 365
 
 
@@ -188,7 +191,7 @@ def disclosure_lag(trade: Trade) -> Optional[int]:
 
 
 def lag_flag(trade: Trade) -> Optional[str]:
-    """"suspect" si el retraso es inverosímil, "late" si incumple la STOCK Act.
+    """"suspect" si pasó más de un año, "late" si incumple la STOCK Act.
 
     El plazo de 45 días es el del Congreso; los directivos declaran con el
     Form 4 en dos días hábiles y no se les mide con esa vara.
@@ -198,9 +201,27 @@ def lag_flag(trade: Trade) -> Optional[str]:
         return None
     if lag > SUSPECT_LAG_DAYS:
         return "suspect"
-    if lag > LEGAL_DEADLINE_DAYS and trade.politician.category == "congress":
+    if is_late(trade):
         return "late"
     return None
+
+
+def is_late(trade: Trade) -> bool:
+    """Fuera del plazo de la STOCK Act, sea por días o por años."""
+    lag = disclosure_lag(trade)
+    return lag is not None and lag > LEGAL_DEADLINE_DAYS and trade.politician.category == "congress"
+
+
+def median_lag(lags: list[int]) -> Optional[int]:
+    """Retraso típico: la mediana, que unas pocas declaraciones de años no
+    arrastran como arrastraban la media."""
+    if not lags:
+        return None
+    ordered = sorted(lags)
+    middle = len(ordered) // 2
+    if len(ordered) % 2:
+        return ordered[middle]
+    return round((ordered[middle - 1] + ordered[middle]) / 2)
 
 
 def compact_money(value: float) -> str:
@@ -341,6 +362,15 @@ templates.env.filters["bracket_label"] = bracket_label
 templates.env.filters["accent_slot"] = accent_slot
 templates.env.filters["disclosure_lag"] = disclosure_lag
 templates.env.filters["lag_flag"] = lag_flag
+
+
+def days_text(t: dict[str, Any], key: str, days: Optional[int]) -> str:
+    """Frase con un número de días: "el mismo día", "1 día", "12 días"."""
+    variant = "0" if days == 0 else "1" if days == 1 else "n"
+    return t[f"{key}_{variant}"].format(days=days)
+
+
+templates.env.globals["days_text"] = days_text
 templates.env.filters["short_money"] = short_money
 templates.env.filters["photo_url"] = photo_url
 templates.env.filters["photo_url_lg"] = photo_url_lg
@@ -817,7 +847,7 @@ def trade_record(trade: Trade) -> dict[str, Any]:
         "disclosure_lag_days": disclosure_lag(trade),
         # Fuera del plazo de 45 días de la STOCK Act, o con un retraso tan
         # grande que lo probable es una fecha mal escrita en el filing.
-        "late_filing": lag_flag(trade) == "late",
+        "late_filing": is_late(trade),
         "date_suspect": lag_flag(trade) == "suspect",
         # Cuándo la leyó esta web: el retraso que es cosa nuestra.
         "ingested_at": trade.ingested_at.isoformat() if trade.ingested_at else None,
@@ -1074,7 +1104,7 @@ def get_politician_detail(
                     trade.transaction_date.isoformat() if trade.transaction_date else None
                 ),
                 "disclosure_lag_days": disclosure_lag(trade),
-                "late_filing": lag_flag(trade) == "late",
+                "late_filing": is_late(trade),
                 "date_suspect": lag_flag(trade) == "suspect",
             }
             for trade in trades
@@ -1141,10 +1171,7 @@ def politician_detail_page(
 
     # Cuánto tarda en declarar: días entre la operación y su publicación.
     lags = [lag for lag in (disclosure_lag(trade) for trade in ordered_trades) if lag is not None]
-    # Las fechas inverosímiles se cuentan aparte: un "2015" que era 2025
-    # convertía la media en años.
-    plausible_lags = [lag for lag in lags if lag <= SUSPECT_LAG_DAYS]
-    average_lag = round(sum(plausible_lags) / len(plausible_lags)) if plausible_lags else None
+    typical_lag = median_lag(lags)
     visible_trades = ordered_trades[:60]
     resolved_lang = resolve_lang(request, lang)
 
@@ -1205,11 +1232,9 @@ def politician_detail_page(
             "derivatives": derivatives,
             "dormant_since": dormant_since,
             "declared_range": declared_range,
-            "average_lag": average_lag,
-            "late_filings": sum(1 for lag in plausible_lags if lag > LEGAL_DEADLINE_DAYS)
-            if politician.category == "congress"
-            else 0,
-            "suspect_dates": len(lags) - len(plausible_lags),
+            "typical_lag": typical_lag,
+            "late_filings": sum(1 for trade in ordered_trades if is_late(trade)),
+            "suspect_dates": sum(1 for lag in lags if lag > SUSPECT_LAG_DAYS),
             "performance": performance,
             "price_source": price_source(),
         },
