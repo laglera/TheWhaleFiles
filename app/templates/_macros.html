@@ -119,3 +119,15 @@
 {% macro ratio(value) -%}
 {%- if value is none -%}—{%- else -%}{{ '{:.2f}'.format(value) }}{%- endif -%}
 {%- endmacro %}
+
+{# Anterior / siguiente de una lista larga. Antes, lo que no cabía en la
+   primera página sólo estaba en el JSON de la API. #}
+{% macro pager(pages, t, label) -%}
+{%- if pages.pages > 1 -%}
+<nav class="pager" aria-label="{{ t.pager_label }}">
+  {% if pages.prev %}<a class="btn btn--soft btn--sm" href="{{ pages.prev }}" rel="prev">← {{ t.pager_prev }}</a>{% endif %}
+  <span class="pager__range">{{ label.format(first='{:,.0f}'.format(pages.first), last='{:,.0f}'.format(pages.last), total='{:,.0f}'.format(pages.total)) }}</span>
+  {% if pages.next %}<a class="btn btn--soft btn--sm" href="{{ pages.next }}" rel="next">{{ t.pager_next }} →</a>{% endif %}
+</nav>
+{%- endif -%}
+{%- endmacro %}

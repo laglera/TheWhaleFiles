@@ -3123,3 +3123,19 @@ img {
   white-space: nowrap;
   border: 0;
 }
+
+/* Anterior / siguiente de las listas largas */
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin: 24px 0 0;
+}
+
+.pager__range {
+  color: var(--mute);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}

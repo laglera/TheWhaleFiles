@@ -134,11 +134,11 @@
         </div>
         <div class="metric">
           <span>{{ t.stat_last_trade }}</span>
-          <strong>{{ trades[0].reported_date|fdate if trades else '—' }}</strong>
+          <strong>{{ latest_trade.reported_date|fdate if latest_trade else '—' }}</strong>
           {# La publicación es la fecha de la burocracia; quien opera quiere
              también la de la operación. #}
-          {% if trades and trades[0].transaction_date %}
-          <small>{{ t.stat_last_traded.format(date=trades[0].transaction_date|fdate) }}</small>
+          {% if latest_trade and latest_trade.transaction_date %}
+          <small>{{ t.stat_last_traded.format(date=latest_trade.transaction_date|fdate) }}</small>
           {% endif %}
           {% if typical_lag is not none %}
           <small>
@@ -444,7 +444,7 @@
 </section>
 {% endif %}
 
-<section class="band band--light band--profile">
+<section class="band band--light band--profile" id="historial">
   <div class="inner">
     <div class="band-head">
       <div>
@@ -496,12 +496,7 @@
       {% endfor %}
     </div>
 
-    {% if hidden_trades %}
-    <p class="more-note">
-      {{ t.history_more.format(n='{:,.0f}'.format(hidden_trades)) }}
-      <a href="/api/politicians/{{ politician.id }}">{{ t.people_more_link }}</a>.
-    </p>
-    {% endif %}
+    {{ ui.pager(trade_pages, t, t.history_range) }}
     {% else %}
     <p class="empty-state">{{ t.history_empty }}</p>
     {% endif %}
