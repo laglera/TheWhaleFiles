@@ -192,6 +192,28 @@ class DerivativeTests(unittest.TestCase):
         self.assertEqual(result["total"], 1_750_000)
         self.assertFalse([p for p in result["positions"] if p["exercise_price"] == 900][0]["in_the_money"])
 
+    def test_expired_rights_and_old_prices_are_not_shown_as_current(self):
+        from datetime import datetime, timedelta
+        from types import SimpleNamespace
+
+        from app.prices import combine_derivatives
+        from tests.test_prices import NOW, quote
+
+        def right(expiration):
+            return SimpleNamespace(
+                ticker=SimpleNamespace(symbol="META"), title="Option", underlying_shares=10,
+                exercise_price=100, expiration=expiration, as_of=date(2026, 7, 1),
+            )
+
+        result = combine_derivatives(
+            [right(date(2026, 8, 1)), right(date(2027, 1, 1))],
+            {"META": quote("META", 500)},
+            now=NOW + timedelta(days=3),
+        )
+        # La que venció el 1 de agosto ya no se puede ejercer.
+        self.assertEqual(len(result["positions"]), 1)
+        self.assertTrue(result["stale"])
+
 
 class IndirectOwnershipTests(unittest.TestCase):
     def test_indirect_shares_are_kept_apart_within_the_total(self):

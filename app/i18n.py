@@ -32,6 +32,7 @@ TRANSLATIONS: dict[str, dict[str, Any]] = {
             "quien la firma."
         ),
         "hero_feed_title": "Recién declarado",
+        "hero_feed_published": "publicada el",
         "hero_feed_empty": "Aún no hay operaciones cargadas.",
         "hero_feed_all": "Ver las últimas operaciones",
         "hero_sources": "Fuentes: House Clerk (STOCK Act) · SEC EDGAR (Formulario 4)",
@@ -150,10 +151,12 @@ TRANSLATIONS: dict[str, dict[str, Any]] = {
         "wealth_as_of": "Declarado",
         "wealth_updated": "Cotizaciones de {source}; la más antigua, del {when}",
         "wealth_stale": (
-            "Atención: hay cotizaciones de hace {hours} horas. El refresco automático "
+            "Atención: hay cotizaciones de hace {age}. El refresco automático "
             "no ha podido actualizarlas y el valor puede no ser el del mercado."
         ),
-        "wealth_stale_short": "Aproximado: precios de hace {hours} horas",
+        "wealth_stale_short": "Aproximado: precios de hace {age}",
+        "age_hours": "{n} horas",
+        "age_days": "{n} días",
         "wealth_position_dividends": "+{amount} en {n} dividendos, el último el {date}",
         "wealth_no_fx": "Sin tipo de cambio",
         "wealth_converted": (
@@ -231,7 +234,7 @@ TRANSLATIONS: dict[str, dict[str, Any]] = {
         "perf_unavailable": (
             "No hay datos suficientes para medirlo: {signals} compras y ventas en el "
             "periodo, {priced} con histórico de precios y {trades} operaciones copiables. "
-            "Hacen falta al menos cinco y tres meses de sesiones."
+            "Hacen falta al menos cinco operaciones copiables y tres meses de sesiones."
         ),
         "perf_disclaimer": (
             "Simulación retrospectiva con datos públicos, no una recomendación. Rentabilidad "
@@ -253,6 +256,7 @@ TRANSLATIONS: dict[str, dict[str, Any]] = {
         # cuándo se pudo saber. La web las nombra por separado para que nadie
         # lea una como la otra.
         "trade_filed": "Publicado",
+        "trade_filed_hint": "Fecha en que se publicó el filing que la declara",
         "trade_executed": "Operación",
         "trade_date_missing": "sin fecha en el filing",
         "trade_date_missing_hint": (
@@ -342,6 +346,7 @@ TRANSLATIONS: dict[str, dict[str, Any]] = {
             "with a name."
         ),
         "hero_feed_title": "Just declared",
+        "hero_feed_published": "filed on",
         "hero_feed_empty": "No trades loaded yet.",
         "hero_feed_all": "See the latest trades",
         "hero_sources": "Sources: House Clerk (STOCK Act) · SEC EDGAR (Form 4)",
@@ -457,10 +462,12 @@ TRANSLATIONS: dict[str, dict[str, Any]] = {
         "wealth_as_of": "Declared",
         "wealth_updated": "Quotes from {source}; the oldest from {when}",
         "wealth_stale": (
-            "Warning: some quotes are {hours} hours old. The automatic refresh could not "
+            "Warning: some quotes are {age} old. The automatic refresh could not "
             "update them and the value may not match the market."
         ),
-        "wealth_stale_short": "Approximate: prices from {hours} hours ago",
+        "wealth_stale_short": "Approximate: prices from {age} ago",
+        "age_hours": "{n} hours",
+        "age_days": "{n} days",
         "wealth_position_dividends": "+{amount} across {n} dividends, the last on {date}",
         "wealth_no_fx": "No exchange rate",
         "wealth_converted": (
@@ -537,8 +544,8 @@ TRANSLATIONS: dict[str, dict[str, Any]] = {
         "perf_sample_value": "{trades} copied trades, {sessions} sessions ({start} to {end})",
         "perf_unavailable": (
             "Not enough data to measure it: {signals} buys and sells in the period, {priced} "
-            "with price history and {trades} copyable trades. At least five and three months "
-            "of sessions are needed."
+            "with price history and {trades} copyable trades. At least five copyable trades and "
+            "three months of sessions are needed."
         ),
         "perf_disclaimer": (
             "Backward-looking simulation on public data, not a recommendation. Total return "
@@ -557,6 +564,7 @@ TRANSLATIONS: dict[str, dict[str, Any]] = {
         "history_date": "Filed",
         "history_amount": "Amount",
         "trade_filed": "Filed",
+        "trade_filed_hint": "Date the filing that declares it was published",
         "trade_executed": "Trade date",
         "trade_date_missing": "not stated in the filing",
         "trade_date_missing_hint": (

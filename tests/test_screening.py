@@ -133,6 +133,24 @@ class LagTests(unittest.TestCase):
         self.assertIn("declarada 60 días después", html)
         self.assertIn("Suele declarar 35 días después de operar", html)
 
+    def test_dates_read_unambiguously_in_each_language(self):
+        from datetime import datetime as dt
+
+        render = lambda lang, value, style="long": main.templates.env.from_string(
+            "{{ value|fdate(style) }}"
+        ).render(lang=lang, value=value, style=style)
+        self.assertEqual(render("es", date(2026, 9, 2)), "02/09/2026")
+        # En inglés "02/09/2026" sería el 9 de febrero.
+        self.assertEqual(render("en", date(2026, 9, 2)), "Sep 2, 2026")
+        self.assertEqual(render("en", date(2026, 9, 2), "short"), "Sep 2")
+        self.assertEqual(render("es", "2025-06-24"), "24/06/2025")
+        self.assertEqual(render("es", dt(2026, 10, 2, 17, 59), "time"), "02/10/2026 17:59 UTC")
+
+    def test_old_quotes_say_their_age_in_days(self):
+        t = main.get_translations("es")
+        self.assertEqual(main.age_text(t, 30), "30 horas")
+        self.assertEqual(main.age_text(t, 1552), "64 días")
+
     def test_one_day_and_the_same_day_read_as_such(self):
         t = main.get_translations("es")
         self.assertEqual(main.days_text(t, "trade_lag", 1), "declarada 1 día después")

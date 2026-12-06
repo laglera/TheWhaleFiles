@@ -40,7 +40,7 @@
         <div class="hero__panel-head">
           <span class="hero__panel-title">{{ t.hero_feed_title }}</span>
           {% if last_reported %}
-          <span class="hero__panel-date">{{ last_reported.strftime('%d/%m/%Y') }}</span>
+          <span class="hero__panel-date">{{ last_reported|fdate }}</span>
           {% endif %}
         </div>
 
@@ -48,14 +48,16 @@
           {% for trade in hero_trades %}
           {% set side = trade.trade_type|trade_side %}
           <li class="hero-feed__row">
-            <span class="hero-feed__side hero-feed__side--{{ side }}" aria-hidden="true"></span>
+            {# El color dice si es compra o venta; para quien no lo ve, lo dice
+               el título y un texto que sólo se lee en voz alta. #}
+            <span class="hero-feed__side hero-feed__side--{{ side }}" title="{{ t['side_' ~ side] }}" aria-hidden="true"></span>
             <span class="hero-feed__ident">
-              <b>{{ trade.ticker.symbol }}</b>
+              <b><span class="sr-only">{{ t['side_' ~ side] }}: </span>{{ trade.ticker.symbol }}</b>
               <small>{{ trade.politician.name }}</small>
             </span>
             <span class="hero-feed__amount">
               <b>{{ ui.trade_amount(trade, t) }}</b>
-              <small>{{ trade.reported_date.strftime('%d/%m') }}</small>
+              <small><span class="sr-only">{{ t.hero_feed_published }} </span>{{ trade.reported_date|fdate('short') }}</small>
             </span>
           </li>
           {% else %}
@@ -89,7 +91,7 @@
           <span><b>{{ '{:,.0f}'.format(total_trades) }}</b> {{ t.facts_trades }}</span>
           <span><b>{{ ui.money(total_amount) }}</b> {{ t.facts_capital }}</span>
           {% if last_reported %}
-          <span>{{ t.facts_last }} <b>{{ last_reported.strftime('%d/%m/%Y') }}</b></span>
+          <span>{{ t.facts_last }} <b>{{ last_reported|fdate }}</b></span>
           {% endif %}
         </p>
       </div>
@@ -221,7 +223,7 @@
           <span>{{ t.digest_last }}</span>
           {{ ui.side_tag(person.last_trade.trade_type, t) }}
           <b>{{ person.last_trade.symbol }}</b>
-          <em title="{{ t.trade_filed }}">{{ person.last_trade.date.strftime('%d/%m/%Y') }}</em>
+          <em title="{{ t.trade_filed }}">{{ person.last_trade.date|fdate }}</em>
         </div>
         {% endif %}
       </a>
@@ -298,8 +300,8 @@
       <a class="trade-card" href="/politicians/{{ trade.politician.id }}?lang={{ lang }}">
         <div class="trade-card__top">
           {{ ui.side_tag(trade.trade_type, t) }}
-          <span class="trade-card__date" title="{{ t.stat_last_sub }}">
-            {{ t.trade_filed }} {{ trade.reported_date.strftime('%d/%m/%Y') }}
+          <span class="trade-card__date" title="{{ t.trade_filed_hint }}">
+            {{ t.trade_filed }} {{ trade.reported_date|fdate }}
           </span>
         </div>
         <div class="trade-card__ident">
@@ -323,7 +325,7 @@
         <p class="trade-card__traded">
           {{ t.trade_executed }}:
           {% if trade.transaction_date %}
-          {{ trade.transaction_date.strftime('%d/%m/%Y') }}
+          {{ trade.transaction_date|fdate }}
           {% else %}
           <em>{{ t.trade_date_missing }}</em>
           {% endif %}

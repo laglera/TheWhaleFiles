@@ -301,7 +301,9 @@ def value_derivatives(derivatives: list, refresh: bool = False) -> dict[str, obj
     return combine_derivatives(derivatives, quotes, exchange_rates(quotes.values(), refresh=refresh))
 
 
-def combine_derivatives(derivatives: list, quotes: dict, rates: Optional[dict] = None) -> dict[str, object]:
+def combine_derivatives(
+    derivatives: list, quotes: dict, rates: Optional[dict] = None, now=None
+) -> dict[str, object]:
     """Valor intrínseco: lo que daría ejercer hoy, sin el valor temporal.
 
     (precio del subyacente − precio de ejercicio) × acciones del subyacente, o
@@ -311,14 +313,21 @@ def combine_derivatives(derivatives: list, quotes: dict, rates: Optional[dict] =
     prefiere quedarse corto y decirlo.
     """
     rates = rates or {}
+    now = now or utcnow()
     lines = []
     total = ZERO
     valued = 0
+    used_quotes = []
     for derivative in derivatives:
+        # La ingesta ya descarta las vencidas, pero una que vence después se
+        # quedaba en la ficha hasta el siguiente refresco valiendo lo de hoy.
+        if derivative.expiration is not None and derivative.expiration < now.date():
+            continue
         symbol = derivative.ticker.symbol
         quote = quotes.get(symbol)
         rate = None
         if quote is not None:
+            used_quotes.append(quote)
             currency = quote.currency or "USD"
             if currency == BASE_CURRENCY:
                 rate = Decimal(1)
@@ -346,12 +355,17 @@ def combine_derivatives(derivatives: list, quotes: dict, rates: Optional[dict] =
             }
         )
     lines.sort(key=lambda item: (item["value"] is None, -(item["value"] or 0)))
+    # Con precios viejos el valor intrínseco tampoco es el de hoy, igual que el
+    # de las acciones: la ficha lo marca con la misma regla.
+    oldest = min((quote.fetched_at for quote in used_quotes if quote.fetched_at), default=None)
     return {
         "positions": lines,
         "total": total,
         "currency": BASE_CURRENCY,
         "valued": valued,
         "missing": len(lines) - valued,
+        "stale": oldest is not None and now - oldest > STALE_AFTER,
+        "stale_hours": int((now - oldest).total_seconds() // 3600) if oldest else None,
     }
 
 
@@ -434,7 +448,10 @@ def combine_positions(
                 dividends = shares_now * per_share * rate
                 dividends_total += dividends
         change = None
-        if quote and quote.previous_close:
+        stale = bool(quote and quote.fetched_at and now - quote.fetched_at > STALE_AFTER)
+        # La variación del día sólo es del día si la cotización es de hoy: en
+        # una de hace semanas, un "+5%" en verde se leía como lo de esta sesión.
+        if quote and quote.previous_close and not stale:
             change = float(
                 (to_decimal(quote.price) - to_decimal(quote.previous_close))
                 / to_decimal(quote.previous_close)
@@ -452,7 +469,7 @@ def combine_positions(
                 "dividend_payments": len(payouts) if dividends else 0,
                 "last_dividend": max((action.day for action in payouts), default=None) if dividends else None,
                 # Precio de una cotización vieja: la fila se pinta apagada.
-                "stale": bool(quote and quote.fetched_at and now - quote.fetched_at > STALE_AFTER),
+                "stale": stale,
                 "shares_indirect": (getattr(holding, "shares_indirect", None) or ZERO) * factor,
                 "as_of": holding.as_of,
                 "price": quote.price if quote else None,

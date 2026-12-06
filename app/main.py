@@ -18,6 +18,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from jinja2 import pass_context
 from sqlalchemy import case, func, or_, select
 from sqlalchemy.orm import Session, joinedload
 from starlette.exceptions import HTTPException as StarletteHTTPException
@@ -371,6 +372,45 @@ def days_text(t: dict[str, Any], key: str, days: Optional[int]) -> str:
 
 
 templates.env.globals["days_text"] = days_text
+
+
+def age_text(t: dict[str, Any], hours: Optional[int]) -> str:
+    """"30 horas" o "64 días": "1552 horas" no lo calculaba nadie de cabeza."""
+    hours = int(hours or 0)
+    if hours < 48:
+        return t["age_hours"].format(n=hours)
+    return t["age_days"].format(n=hours // 24)
+
+
+templates.env.globals["age_text"] = age_text
+
+_MONTHS_EN = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+
+
+@pass_context
+def format_date(context, value: Any, style: str = "long") -> str:
+    """Fecha en el formato del idioma de la página.
+
+    En inglés "02/09/2026" se lee como el 9 de febrero: la web estadounidense
+    escribe el mes primero. Allí va con el mes en letra, que no admite dos
+    lecturas. `style`: "long" (día, mes y año), "short" (sin año) o "time"
+    (con la hora UTC).
+    """
+    if value is None or value == "":
+        return ""
+    if isinstance(value, str):
+        value = date.fromisoformat(value[:10])
+    if context.get("lang") == "en":
+        day = f"{_MONTHS_EN[value.month - 1]} {value.day}"
+        text = day if style == "short" else f"{day}, {value.year}"
+    else:
+        text = value.strftime("%d/%m" if style == "short" else "%d/%m/%Y")
+    if style == "time" and isinstance(value, datetime):
+        text += value.strftime(" %H:%M UTC")
+    return text
+
+
+templates.env.filters["fdate"] = format_date
 templates.env.filters["short_money"] = short_money
 templates.env.filters["photo_url"] = photo_url
 templates.env.filters["photo_url_lg"] = photo_url_lg
