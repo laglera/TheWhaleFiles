@@ -410,6 +410,11 @@ def compute_all(verbose: bool = True) -> dict[str, int]:
         for politician_id in people:
             signals = person_signals(db, politician_id, since)
             if not signals:
+                # Sin compras ni ventas en la ventana, un cálculo anterior se
+                # quedaba en la ficha para siempre con su fecha de entonces.
+                db.query(Performance).filter(Performance.politician_id == politician_id).delete(
+                    synchronize_session=False
+                )
                 continue
             series = {
                 symbol: Series(bars)

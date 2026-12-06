@@ -61,7 +61,7 @@
               </p>
               <h1>{{ politician.name }}</h1>
               {% if dormant_since %}
-              <p class="stale-note">{{ t.profile_dormant.format(date=dormant_since.strftime('%d/%m/%Y')) }}</p>
+              <p class="stale-note">{{ t.profile_dormant.format(date=dormant_since|fdate) }}</p>
               {% endif %}
               {% if bio_headline %}
               <p class="identity__headline">{{ bio_headline }}</p>
@@ -134,11 +134,11 @@
         </div>
         <div class="metric">
           <span>{{ t.stat_last_trade }}</span>
-          <strong>{{ trades[0].reported_date.strftime('%d/%m/%Y') if trades else '—' }}</strong>
+          <strong>{{ trades[0].reported_date|fdate if trades else '—' }}</strong>
           {# La publicación es la fecha de la burocracia; quien opera quiere
              también la de la operación. #}
           {% if trades and trades[0].transaction_date %}
-          <small>{{ t.stat_last_traded.format(date=trades[0].transaction_date.strftime('%d/%m/%Y')) }}</small>
+          <small>{{ t.stat_last_traded.format(date=trades[0].transaction_date|fdate) }}</small>
           {% endif %}
           {% if typical_lag is not none %}
           <small>
@@ -172,7 +172,7 @@
         {% if wealth.valued %}
         {# Con precios de hace días el total no es el de hoy: se apaga y se
            marca como aproximado, no sólo se avisa debajo. #}
-        <strong {% if wealth.stale %}class="wealth-total--stale" title="{{ t.wealth_stale_short.format(hours=wealth.stale_hours) }}"{% endif %}>
+        <strong {% if wealth.stale %}class="wealth-total--stale" title="{{ t.wealth_stale_short.format(age=age_text(t, wealth.stale_hours)) }}"{% endif %}>
           {%- if wealth.stale %}≈ {% endif %}{{ ui.money(wealth.total, wealth.currency) -}}
         </strong>
         <small>
@@ -189,7 +189,7 @@
        se vea que esos precios ya no son los del mercado. #}
     {% if wealth.stale %}
     <p class="stale-note" role="status">
-      {{ t.wealth_stale.format(hours=wealth.stale_hours) }}
+      {{ t.wealth_stale.format(age=age_text(t, wealth.stale_hours)) }}
     </p>
     {% endif %}
 
@@ -244,13 +244,13 @@
           <em>{{ t.wealth_no_price }}</em>
           {%- endif -%}
         </span></span>
-        <span class="ledger__date" data-label="{{ t.wealth_as_of }}">{{ position.as_of.strftime('%d/%m/%Y') }}</span>
+        <span class="ledger__date" data-label="{{ t.wealth_as_of }}">{{ position.as_of|fdate }}</span>
         <span class="ledger__amount" data-label="{{ t.wealth_value }}"><span class="ledger__value">
           {%- if position.value is not none -%}{{ ui.money(position.value, wealth.currency) }}
           {%- elif position.missing_reason == 'fx' -%}<em>{{ t.wealth_no_fx }}</em>
           {%- else -%}—{%- endif -%}
           {%- if position.dividends %}
-          <em class="ledger__dividends">{{ t.wealth_position_dividends.format(amount=ui.money(position.dividends, wealth.currency), n=position.dividend_payments, date=position.last_dividend.strftime('%d/%m/%Y')) }}</em>
+          <em class="ledger__dividends">{{ t.wealth_position_dividends.format(amount=ui.money(position.dividends, wealth.currency), n=position.dividend_payments, date=position.last_dividend|fdate) }}</em>
           {%- endif -%}
         </span></span>
       </div>
@@ -263,7 +263,7 @@
       {% if wealth.dividends %} {{ t.wealth_dividends.format(amount=ui.money(wealth.dividends, wealth.currency)) }}{% endif %}
       {% if wealth.converted %} {{ t.wealth_converted.format(n=wealth.converted, currency=wealth.currency) }}{% endif %}
       {% if wealth.fetched_at %}
-      · {{ t.wealth_updated.format(when=wealth.fetched_at.strftime('%d/%m/%Y %H:%M UTC'), source=price_source) }}
+      · {{ t.wealth_updated.format(when=wealth.fetched_at|fdate('time'), source=price_source) }}
       {% endif %}
     </p>
   </div>
@@ -281,7 +281,9 @@
       <div class="wealth-total">
         <span>{{ t.derivatives_total }}</span>
         {% if derivatives.valued %}
-        <strong>{{ ui.money(derivatives.total, derivatives.currency) }}</strong>
+        <strong {% if derivatives.stale %}class="wealth-total--stale" title="{{ t.wealth_stale_short.format(age=age_text(t, derivatives.stale_hours)) }}"{% endif %}>
+          {%- if derivatives.stale %}≈ {% endif %}{{ ui.money(derivatives.total, derivatives.currency) -}}
+        </strong>
         {% else %}
         <strong class="wealth-total--empty">{{ t.wealth_unavailable }}</strong>
         {% endif %}
@@ -313,7 +315,7 @@
           {%- if item.exercise_price -%}${{ '{:,.2f}'.format(item.exercise_price) }}{%- else -%}<em>{{ t.derivatives_no_strike }}</em>{%- endif -%}
         </span>
         <span class="ledger__date" data-label="{{ t.derivatives_expiration }}">
-          {%- if item.expiration -%}{{ item.expiration.strftime('%d/%m/%Y') }}{%- else -%}—{%- endif -%}
+          {%- if item.expiration -%}{{ item.expiration|fdate }}{%- else -%}—{%- endif -%}
         </span>
         <span class="ledger__amount" data-label="{{ t.derivatives_value }}">
           {%- if item.value is none -%}<em>{{ t.wealth_no_price }}</em>
@@ -374,7 +376,7 @@
         <div><dt>{{ t.perf_avg_win_loss }}</dt><dd>{{ ui.pct(performance.avg_win) }} / {{ ui.pct(performance.avg_loss) }}</dd></div>
         <div><dt>{{ t.perf_payoff }}</dt><dd>{{ ui.ratio(performance.payoff_ratio) }}</dd></div>
         <div><dt>{{ t.perf_ic }}</dt><dd>{{ ui.ratio(performance.information_coefficient) }}</dd></div>
-        <div><dt>{{ t.perf_sample }}</dt><dd>{{ t.perf_sample_value.format(trades=performance.copied_trades, sessions=performance.sessions, start=performance.start, end=performance.end) }}</dd></div>
+        <div><dt>{{ t.perf_sample }}</dt><dd>{{ t.perf_sample_value.format(trades=performance.copied_trades, sessions=performance.sessions, start=performance.start|fdate, end=performance.end|fdate) }}</dd></div>
       </dl>
     </div>
     {% else %}
@@ -383,7 +385,7 @@
 
     <p class="more-note more-note--left">
       {{ t.perf_disclaimer }}
-      {% if performance.computed_at %} · {{ t.perf_computed.format(when=performance.computed_at.strftime('%d/%m/%Y %H:%M UTC')) }}{% endif %}
+      {% if performance.computed_at %} · {{ t.perf_computed.format(when=performance.computed_at|fdate('time')) }}{% endif %}
     </p>
   </div>
 </section>
@@ -474,11 +476,11 @@
           </div>
         </div>
         <span class="ledger__date">
-          {{ trade.reported_date.strftime('%d/%m/%Y') }}
+          {{ trade.reported_date|fdate }}
           <em>
             {{ t.trade_executed }}:
             {% if trade.transaction_date %}
-            {{ trade.transaction_date.strftime('%d/%m/%Y') }}
+            {{ trade.transaction_date|fdate }}
             · {{ days_text(t, 'trade_lag', trade|disclosure_lag) }}
             {% else %}
             <span title="{{ t.trade_date_missing_hint }}">{{ t.trade_date_missing }}</span>

@@ -59,9 +59,19 @@ class CombinePositionsTests(unittest.TestCase):
 
     def test_daily_change_is_computed_from_previous_close(self):
         result = combine_positions(
-            [holding("TSLA", 10)], {"TSLA": quote("TSLA", 110.0, previous_close=100.0)}
+            [holding("TSLA", 10)], {"TSLA": quote("TSLA", 110.0, previous_close=100.0)}, now=NOW
         )
         self.assertAlmostEqual(result["positions"][0]["change_pct"], 10.0)
+
+    def test_an_old_quote_has_no_daily_change(self):
+        # Un "+10%" de una cotización de hace dos meses no es lo de hoy.
+        result = combine_positions(
+            [holding("TSLA", 10)],
+            {"TSLA": quote("TSLA", 110.0, previous_close=100.0)},
+            now=NOW + timedelta(days=60),
+        )
+        self.assertIsNone(result["positions"][0]["change_pct"])
+        self.assertEqual(result["stale_hours"], 60 * 24 + 1)
 
     def test_no_previous_close_leaves_change_undefined(self):
         result = combine_positions([holding("TSLA", 10)], {"TSLA": quote("TSLA", 110.0)})
