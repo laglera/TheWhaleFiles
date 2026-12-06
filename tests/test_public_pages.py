@@ -231,6 +231,22 @@ class PaginationTests(unittest.TestCase):
         for row in payload["results"]:
             self.assertIsInstance(row["trade_count"], int)
 
+    def test_the_trade_count_skips_filings_dated_in_the_future(self):
+        from datetime import date, timedelta
+
+        from app.models import Trade
+
+        trade = self.db.query(Trade).filter(Trade.politician_id == self.person.id).first()
+        trade.reported_date = date.today() + timedelta(days=30)
+        self.db.flush()
+        row = next(
+            item for item in main.get_politicians(self.db, limit=5, offset=0)["results"]
+            if item["id"] == self.person.id
+        )
+        detail = main.get_politician_detail(self.person.id, self.db, limit=10, offset=0)
+        self.assertEqual(row["trade_count"], detail["total_trades"])
+        self.assertEqual(row["category"], detail["category"])
+
     def test_a_profile_returns_its_trades_capped(self):
         payload = main.get_politician_detail(self.person.id, self.db, limit=4, offset=0)
         self.assertEqual(len(payload["trades"]), 4)

@@ -1097,7 +1097,9 @@ def get_politicians(
     # cada fila del listado disparaba su consulta para acabar contando filas.
     rows = db.execute(
         select(Politician, func.count(Trade.id).label("trade_count"))
-        .outerjoin(Trade, Trade.politician_id == Politician.id)
+        # Las mismas que cuentan la web y /api/trades: sin filings con fecha
+        # futura, que en la ficha no aparecen.
+        .outerjoin(Trade, (Trade.politician_id == Politician.id) & published())
         .group_by(Politician.id)
         .order_by(Politician.id)
         .limit(limit)
@@ -1115,6 +1117,7 @@ def get_politicians(
                 "chamber": politician.chamber,
                 "state": politician.state,
                 "party": politician.party,
+                "category": politician.category,
                 "trade_count": trade_count,
             }
             for politician, trade_count in rows
@@ -1161,6 +1164,7 @@ def get_politician_detail(
         "chamber": politician.chamber,
         "state": politician.state,
         "party": politician.party,
+        "category": politician.category,
         "total_trades": total,
         # Rentabilidad de copiar sus operaciones frente al índice, si hay datos
         # para calcularla: la misma que enseña la ficha.
@@ -1398,7 +1402,7 @@ def sitemap(request: Request, db: Session = Depends(get_db)) -> Any:
     # llega desde un buscador.
     ids = db.scalars(
         select(Politician.id)
-        .join(Trade, Trade.politician_id == Politician.id)
+        .join(Trade, (Trade.politician_id == Politician.id) & published())
         .group_by(Politician.id)
         .order_by(Politician.id)
     ).all()
