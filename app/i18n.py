@@ -122,8 +122,10 @@ TRANSLATIONS: dict[str, dict[str, Any]] = {
         "side_sells": "Ventas",
         "ops_short": "ops",
         "people_empty": "No hay políticos que coincidan con esta búsqueda.",
-        "people_more": "Mostrando los 24 con más volumen declarado · {n} más disponibles vía",
-        "people_more_link": "API",
+        "people_range": "Perfiles {first}–{last} de {total}",
+        "pager_label": "Páginas",
+        "pager_prev": "Anteriores",
+        "pager_next": "Siguientes",
         # Ficha
         "profile_back": "Todos los perfiles",
         "profile_bio_empty": "Todavía no hay una biografía disponible para esta persona.",
@@ -271,7 +273,7 @@ TRANSLATIONS: dict[str, dict[str, Any]] = {
             "del plazo de la STOCK Act, pero también puede ser un año mal escrito en el "
             "filing original. Compruébalo en la fuente oficial."
         ),
-        "history_more": "Mostrando las 60 más recientes · {n} operaciones más disponibles vía",
+        "history_range": "Operaciones {first}–{last} de {total}",
         "history_empty": "Este político aún no tiene operaciones registradas.",
         # Aviso permanente, encima de la navegación en todas las páginas.
         "disclaimer_bar_lead": "No es asesoramiento financiero.",
@@ -433,8 +435,10 @@ TRANSLATIONS: dict[str, dict[str, Any]] = {
         "side_sells": "Sells",
         "ops_short": "trades",
         "people_empty": "No politicians match this search.",
-        "people_more": "Showing the 24 with the most declared volume · {n} more available through the",
-        "people_more_link": "API",
+        "people_range": "Profiles {first}–{last} of {total}",
+        "pager_label": "Pages",
+        "pager_prev": "Previous",
+        "pager_next": "Next",
         # Profile
         "profile_back": "All profiles",
         "profile_bio_empty": "No biography is available for this person yet.",
@@ -579,7 +583,7 @@ TRANSLATIONS: dict[str, dict[str, Any]] = {
             "the STOCK Act deadline, though it may also be a year mistyped in the original "
             "filing. Check it against the official source."
         ),
-        "history_more": "Showing the 60 most recent · {n} more trades available through the",
+        "history_range": "Trades {first}–{last} of {total}",
         "history_empty": "This politician has no recorded trades yet.",
         # Permanent notice, above the navigation on every page.
         "disclaimer_bar_lead": "Not financial advice.",

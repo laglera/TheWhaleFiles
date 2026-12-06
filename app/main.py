@@ -433,11 +433,40 @@ def scope_url(request: Request, category: str) -> str:
         raw_query = raw_query.decode("utf-8", "ignore")
     # El partido sólo existe en el Congreso: llevarlo a la pestaña de empresa
     # dejaba la lista vacía sin que se viera por qué.
-    dropped = {"category", "party"} if category == "business" else {"category"}
+    # La página tampoco: la segunda de otra pestaña es otra lista.
+    dropped = {"category", "party", "page"} if category == "business" else {"category", "page"}
     params = [(key, value) for key, value in parse_qsl(raw_query) if key not in dropped]
     if category:
         params.append(("category", category))
     return ("/?" + urlencode(params) if params else "/") + "#perfiles"
+
+
+def page_link(request: Request, page: int, anchor: str) -> str:
+    """Enlace a otra página de una lista, con los mismos filtros e idioma."""
+    raw_query = request.scope.get("query_string", b"") or b""
+    if isinstance(raw_query, bytes):
+        raw_query = raw_query.decode("utf-8", "ignore")
+    params = [(key, value) for key, value in parse_qsl(raw_query) if key != "page"]
+    if page > 1:
+        params.append(("page", str(page)))
+    return request.url.path + ("?" + urlencode(params) if params else "") + f"#{anchor}"
+
+
+def pagination(request: Request, page: int, total: int, size: int, anchor: str) -> dict[str, Any]:
+    """Qué parte de la lista se enseña y adónde llevan anterior y siguiente."""
+    pages = max((total + size - 1) // size, 1)
+    page = min(max(page, 1), pages)
+    start = (page - 1) * size
+    return {
+        "page": page,
+        "pages": pages,
+        "start": start,
+        "first": start + 1 if total else 0,
+        "last": min(start + size, total),
+        "total": total,
+        "prev": page_link(request, page - 1, anchor) if page > 1 else None,
+        "next": page_link(request, page + 1, anchor) if page < pages else None,
+    }
 
 
 def lang_switch_url(request: Request, target: str) -> str:
@@ -615,6 +644,7 @@ def home(
     q: Optional[str] = None,
     category: Optional[str] = None,
     lang: Optional[str] = None,
+    page: int = 1,
 ) -> Any:
     search_value = q.strip().lower() if q else ""
     # Los directivos no tienen partido: en su pestaña el filtro se ignora en
@@ -743,7 +773,12 @@ def home(
         }
         for politician, operations, volume in politician_rows
     ]
-    visible_politicians = politicians[:DIGEST_PAGE_SIZE]
+    # Antes las 24 primeras eran todo lo que se veía: el resto sólo estaba en
+    # el JSON de la API. Ahora la lista se pagina.
+    people_pages = pagination(request, page, len(politicians), DIGEST_PAGE_SIZE, "perfiles")
+    visible_politicians = politicians[
+        people_pages["start"] : people_pages["start"] + DIGEST_PAGE_SIZE
+    ]
     attach_digests(db, visible_politicians, scoped_ids)
 
     # Las opciones de cada desplegable, las de la pestaña activa: en la del
@@ -761,7 +796,7 @@ def home(
         "index.html",
         {
             "politicians": visible_politicians,
-            "hidden_politicians": max(len(politicians) - len(visible_politicians), 0),
+            "people_pages": people_pages,
             "recent_trades": recent_trades,
             "hero_trades": hero_trades,
             "total_trades": total_trades,
@@ -1153,6 +1188,8 @@ def get_politician_detail(
 
 
 DORMANT_AFTER_DAYS = 365
+# Operaciones por página en el historial de una ficha.
+HISTORY_PAGE_SIZE = 60
 
 
 @app.get("/politicians/{politician_id}", response_class=HTMLResponse)
@@ -1161,6 +1198,7 @@ def politician_detail_page(
     politician_id: int,
     db: Session = Depends(get_db),
     lang: Optional[str] = None,
+    page: int = 1,
 ) -> Any:
     politician = db.get(Politician, politician_id)
     if not politician:
@@ -1212,7 +1250,8 @@ def politician_detail_page(
     # Cuánto tarda en declarar: días entre la operación y su publicación.
     lags = [lag for lag in (disclosure_lag(trade) for trade in ordered_trades) if lag is not None]
     typical_lag = median_lag(lags)
-    visible_trades = ordered_trades[:60]
+    trade_pages = pagination(request, page, len(ordered_trades), HISTORY_PAGE_SIZE, "historial")
+    visible_trades = ordered_trades[trade_pages["start"] : trade_pages["start"] + HISTORY_PAGE_SIZE]
     resolved_lang = resolve_lang(request, lang)
 
     # La biografía es la de Wikipedia, no un resumen de sus inversiones. Si no
@@ -1259,8 +1298,11 @@ def politician_detail_page(
         {
             "politician": politician,
             "trades": visible_trades,
+            # La última publicación es la de la primera página, no la primera
+            # fila de la página que se esté viendo.
+            "latest_trade": ordered_trades[0] if ordered_trades else None,
             "total_trades": len(ordered_trades),
-            "hidden_trades": max(len(ordered_trades) - len(visible_trades), 0),
+            "trade_pages": trade_pages,
             "total_amount": total_amount,
             "side_counts": side_counts,
             "side_volume": side_volume,

@@ -171,7 +171,7 @@
               {%- endif %}
             </small>
           </div>
-          <span class="digest__rank">{{ loop.index }}</span>
+          <span class="digest__rank">{{ people_pages.start + loop.index }}</span>
         </div>
 
         <div class="digest__figures">
@@ -232,12 +232,7 @@
       {% endfor %}
     </div>
 
-    {% if hidden_politicians %}
-    <p class="more-note">
-      {{ t.people_more.format(n='{:,.0f}'.format(hidden_politicians)) }}
-      <a href="/api/politicians">{{ t.people_more_link }}</a>.
-    </p>
-    {% endif %}
+    {{ ui.pager(people_pages, t, t.people_range) }}
   </div>
 </section>
 
