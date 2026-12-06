@@ -22,7 +22,7 @@
     {
       "cik": "0000315090",
       "name": "Warren Buffett",
-      "role": "CEO",
+      "role": "Presidente",
       "org": "Berkshire Hathaway"
     },
     {
@@ -76,7 +76,7 @@
     {
       "cik": "0001205005",
       "name": "Safra Catz",
-      "role": "CEO",
+      "role": "Ex-CEO",
       "org": "Oracle"
     },
     {
@@ -138,7 +138,7 @@
     {
       "cik": "0001335782",
       "name": "Doug McMillon",
-      "role": "CEO",
+      "role": "Ex-CEO",
       "org": "Walmart"
     },
     {
