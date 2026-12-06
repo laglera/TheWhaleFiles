@@ -332,3 +332,31 @@ class DormantProfileTests(unittest.TestCase):
         db.close()
         self.assertIsNotNone(response.context["dormant_since"])
         self.assertIn("Sin Formularios 4 desde", response.body.decode())
+
+
+class TrackedRoleTests(unittest.TestCase):
+    def test_a_role_fixed_in_the_list_reaches_existing_profiles(self):
+        from app.insiders import sync_tracked_roles
+        from app.models import Politician
+        from tests.support import memory_session
+
+        db = memory_session()
+        db.add(Politician(name="Warren Buffett", chamber="CEO", state="Berkshire Hathaway",
+                          party="Business", category="business", cik="0000315090"))
+        db.flush()
+        changed = sync_tracked_roles(
+            db, [{"cik": "0000315090", "name": "Warren Buffett", "role": "Presidente", "org": "Berkshire Hathaway"}]
+        )
+        person = db.query(Politician).one()
+        db.close()
+        self.assertEqual((changed, person.chamber), (1, "Presidente"))
+
+    def test_the_fixed_list_is_current(self):
+        from app.insiders import load_tracked
+
+        roles = {person["name"]: person["role"] for person in load_tracked()["people"]}
+        # Dejaron el cargo de CEO: Buffett el 1/1/2026, Catz en septiembre de
+        # 2025 y McMillon el 31/1/2026.
+        self.assertEqual(roles["Warren Buffett"], "Presidente")
+        self.assertEqual(roles["Safra Catz"], "Ex-CEO")
+        self.assertEqual(roles["Doug McMillon"], "Ex-CEO")

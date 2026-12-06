@@ -551,6 +551,28 @@ def purge_misattributed(db, person: Politician) -> int:
     return removed or 0
 
 
+def sync_tracked_roles(db, people: Optional[list[dict[str, str]]] = None) -> int:
+    """Lleva a la base el cargo y la empresa de la lista fija.
+
+    Sólo se escribían al crear la ficha: si alguien dejaba de ser CEO y se
+    corregía en insiders.json, la web lo seguía presentando como CEO para
+    siempre (Buffett, Catz, McMillon).
+    """
+    people = load_tracked()["people"] if people is None else people
+    changed = 0
+    for insider in people:
+        person = db.query(Politician).filter(Politician.cik == insider["cik"]).one_or_none()
+        if person is None:
+            continue
+        if (person.chamber, person.state) != (insider["role"], insider["org"]):
+            person.chamber = insider["role"]
+            person.state = insider["org"]
+            changed += 1
+    if changed:
+        db.commit()
+    return changed
+
+
 def import_insiders(
     limit_people: Optional[int] = None,
     filings_limit: int = 12,
@@ -570,6 +592,7 @@ def import_insiders(
     prepare_database()
 
     with SessionLocal() as db:
+        sync_tracked_roles(db)
         known = {person["cik"] for person in people}
         for stored in db.query(Politician).filter(
             Politician.category == "business", Politician.cik.is_not(None)
