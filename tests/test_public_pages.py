@@ -348,16 +348,20 @@ class DisclosureDeadlineTests(unittest.TestCase):
             trade["amount"]: (trade["late_filing"], trade["date_suspect"])
             for trade in main.get_politician_detail(self.person.id, self.db, limit=10, offset=0)["trades"]
         }
-        self.assertEqual(flags, {8000: (False, False), 15000: (True, False), 32500: (False, True)})
+        # Más de un año tarde también es fuera de plazo: casi siempre es un
+        # retraso real, y esconderlo escondía a quien más incumple.
+        self.assertEqual(flags, {8000: (False, False), 15000: (True, False), 32500: (True, True)})
 
-    def test_a_ten_year_delay_does_not_drag_the_average(self):
+    def test_a_ten_year_delay_does_not_drag_the_typical_lag(self):
         response = main.politician_detail_page(
             make_request(f"/politicians/{self.person.id}"), self.person.id, self.db
         )
         context = response.context
-        self.assertEqual(context["average_lag"], 35)
-        self.assertEqual((context["late_filings"], context["suspect_dates"]), (1, 1))
+        # La mediana de 10, 60 y 3.660 días: la media serían 1.243.
+        self.assertEqual(context["typical_lag"], 60)
+        self.assertEqual((context["late_filings"], context["suspect_dates"]), (2, 1))
         html = response.body.decode()
         self.assertIn("fuera de plazo STOCK Act", html)
-        self.assertIn("fecha dudosa", html)
+        self.assertIn("más de un año tarde", html)
+        self.assertIn("compruébalas en la fuente", html)
         self.assertIn("Operada el", html)

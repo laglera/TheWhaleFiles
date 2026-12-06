@@ -45,11 +45,16 @@ TRANSLATIONS: dict[str, dict[str, Any]] = {
         "stat_last_sub": "Fecha del filing más reciente",
         "stat_range": "Por tramos: entre {min} y {max}",
         "stat_range_open": "Por tramos: más de {min}",
-        "stat_lag": "Declara de media {days} días después de operar",
+        # Mediana: unas pocas declaraciones de hace años no la arrastran.
+        "stat_lag_0": "Suele declarar el mismo día que opera",
+        "stat_lag_1": "Suele declarar 1 día después de operar",
+        "stat_lag_n": "Suele declarar {days} días después de operar",
         "stat_late": "{n} fuera del plazo de 45 días",
-        "stat_suspect": "{n} con fecha dudosa, fuera de la media",
+        "stat_suspect": "{n} con más de un año de retraso: compruébalas en la fuente",
         "stat_last_traded": "Operada el {date}",
-        "trade_lag": "declarada {days} días después",
+        "trade_lag_0": "declarada el mismo día",
+        "trade_lag_1": "declarada 1 día después",
+        "trade_lag_n": "declarada {days} días después",
         # Los mismos números que antes ocupaban el hero, ahora en una línea de
         # contexto encima de las fichas.
         "facts_people": "perfiles",
@@ -256,10 +261,11 @@ TRANSLATIONS: dict[str, dict[str, Any]] = {
         ),
         "lag_late": "fuera de plazo STOCK Act",
         "lag_late_hint": "Declarada más de 45 días después de operar: el plazo máximo de la STOCK Act.",
-        "lag_suspect": "fecha dudosa",
+        "lag_suspect": "más de un año tarde",
         "lag_suspect_hint": (
-            "Más de un año entre operar y declarar: puede ser un retraso real o un año mal "
-            "escrito en el filing original. Compruébalo en la fuente oficial."
+            "Más de un año entre operar y declarar: casi siempre es un retraso real, fuera "
+            "del plazo de la STOCK Act, pero también puede ser un año mal escrito en el "
+            "filing original. Compruébalo en la fuente oficial."
         ),
         "history_more": "Mostrando las 60 más recientes · {n} operaciones más disponibles vía",
         "history_empty": "Este político aún no tiene operaciones registradas.",
@@ -349,11 +355,15 @@ TRANSLATIONS: dict[str, dict[str, Any]] = {
         "stat_last_sub": "Date of the most recent filing",
         "stat_range": "By brackets: between {min} and {max}",
         "stat_range_open": "By brackets: over {min}",
-        "stat_lag": "Discloses {days} days after trading on average",
+        "stat_lag_0": "Usually discloses on the day of trading",
+        "stat_lag_1": "Usually discloses 1 day after trading",
+        "stat_lag_n": "Usually discloses {days} days after trading",
         "stat_late": "{n} past the 45-day deadline",
-        "stat_suspect": "{n} with doubtful dates, left out of the average",
+        "stat_suspect": "{n} over a year late: check them against the source",
         "stat_last_traded": "Traded on {date}",
-        "trade_lag": "disclosed {days} days later",
+        "trade_lag_0": "disclosed the same day",
+        "trade_lag_1": "disclosed 1 day later",
+        "trade_lag_n": "disclosed {days} days later",
         "facts_people": "profiles",
         "facts_trades": "trades",
         "facts_capital": "in buys and sells",
@@ -555,10 +565,11 @@ TRANSLATIONS: dict[str, dict[str, Any]] = {
         ),
         "lag_late": "past STOCK Act deadline",
         "lag_late_hint": "Disclosed more than 45 days after trading: the STOCK Act maximum.",
-        "lag_suspect": "doubtful date",
+        "lag_suspect": "over a year late",
         "lag_suspect_hint": (
-            "Over a year between trading and disclosure: either a real delay or a year "
-            "mistyped in the original filing. Check it against the official source."
+            "Over a year between trading and disclosure: almost always a real delay, past "
+            "the STOCK Act deadline, though it may also be a year mistyped in the original "
+            "filing. Check it against the official source."
         ),
         "history_more": "Showing the 60 most recent · {n} more trades available through the",
         "history_empty": "This politician has no recorded trades yet.",

@@ -23,7 +23,8 @@ from sqlalchemy import func, select, text
 
 from app.database import SessionLocal, prepare_database
 from app.models import Trade
-from app.sources import fetch_real_dataset, ingest_real_dataset
+from app.house_index import fetch_filing_dates
+from app.sources import dataset_years, fetch_real_dataset, ingest_real_dataset
 
 # Notas con las que se guardaron las operaciones del dataset público del
 # Congreso. La primera es la nota por defecto de la ingesta, que durante un
@@ -80,13 +81,14 @@ def main() -> None:
     # Se descarga antes de borrar nada: si la fuente no responde, la base se
     # queda como estaba en lugar de quedarse sin las operaciones del Congreso.
     raw_json = fetch_real_dataset()
+    filing_dates = fetch_filing_dates(dataset_years(raw_json))
 
     with SessionLocal() as db:
         print("Antes: ", _counts(db))
         borradas = repair_congress(db)
         print(f"Congreso: {borradas} operaciones borradas, reimportando...")
 
-    importadas = ingest_real_dataset(raw_json=raw_json)
+    importadas = ingest_real_dataset(raw_json=raw_json, filing_dates=filing_dates)
     print(f"Congreso: {len(importadas)} operaciones reimportadas con sus dos fechas")
 
     if not args.skip_insiders:

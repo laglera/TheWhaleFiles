@@ -178,7 +178,7 @@ semana:
 
 ```text
 GET /api/trades?side=buy&min_amount=50000&since_days=7
-GET /api/trades.csv?side=buy&min_amount=50000&since_days=7   # lo mismo en CSV (hasta 5.000 filas)
+GET /api/trades.csv?side=buy&min_amount=50000&since_days=7   # lo mismo en CSV, completo
 GET /feed.xml?ticker=NVDA                                     # feed Atom para recibir avisos
 ```
 
@@ -192,7 +192,18 @@ Cada operación lleva las dos fechas del filing, que no son la misma cosa:
 | `reported_date` | Cuándo se hizo público el documento. Es la que ordena la web. |
 | `transaction_date` | Cuándo se ejecutó la operación, según el propio documento. `null` si el filing no la trae o si es imposible. |
 | `disclosure_lag_days` | Días entre la operación y su publicación. |
+| `late_filing` | Del Congreso y publicada más de 45 días después de operar: fuera del plazo de la STOCK Act. |
+| `date_suspect` | Más de un año entre operar y publicar. Casi siempre es un retraso real, pero puede ser un año mal escrito en el filing: conviene comprobarlo en la fuente. |
 | `ingested_at` | Cuándo la leyó esta web (UTC); `null` en las importadas antes de guardarlo. |
+
+En el Congreso, `reported_date` es la `FilingDate` del índice oficial que
+publica el House Clerk cada año (`{año}FD.zip`), buscada por el número del
+filing. El `disclosure_date` del dataset de origen no sirve para esto: es la
+*Notification Date* de cada línea del PTR —cuándo avisaron al congresista de la
+operación—, que suele coincidir con la de operación y llega a variar dentro de
+un mismo filing. Con él, la web decía que se declaraba el mismo día lo que se
+publicaba semanas después. Si un filing no aparece en el índice, se queda con
+esa fecha de notificación, que nunca es posterior a la real.
 
 Los congresistas no declaran importes exactos sino tramos fijados por ley
 (`$1,001 - $15,000`, `$15,001 - $50,000`…). En sus operaciones `amount` es el
