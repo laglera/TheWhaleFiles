@@ -278,9 +278,9 @@ TRANSLATIONS: dict[str, dict[str, Any]] = {
         # Aviso permanente, encima de la navegación en todas las páginas.
         "disclaimer_bar_lead": "No es asesoramiento financiero.",
         "disclaimer_bar_body": (
-            "Datos declarados con hasta 45 días de retraso, que pueden estar "
-            "incompletos o contener errores de la fuente. Compruébalos en la fuente "
-            "oficial y con un profesional antes de invertir."
+            "Datos que se declaran hasta 45 días después de operar —a veces mucho más "
+            "tarde— y que pueden estar incompletos o contener errores de la fuente. "
+            "Compruébalos en la fuente oficial y con un profesional antes de invertir."
         ),
         "disclaimer_bar_link": "Aviso legal",
         "footer_legal": "Legal",
@@ -304,8 +304,9 @@ TRANSLATIONS: dict[str, dict[str, Any]] = {
         "footer_feed": "Avisos de nuevas operaciones (Atom)",
         "footer_health": "Estado del servicio",
         "footer_note": (
-            "Los PTR se publican hasta 45 días después de la operación: esta plataforma reduce "
-            "la latencia entre la publicación del filing y su lectura, no la del mercado."
+            "La ley da hasta 45 días para publicar un PTR, y no siempre se cumple: esta "
+            "plataforma reduce la latencia entre la publicación del filing y su lectura, no "
+            "la del mercado."
         ),
         "meta_description": (
             "Seguimiento de las operaciones bursátiles declaradas por políticos y figuras "
@@ -588,9 +589,9 @@ TRANSLATIONS: dict[str, dict[str, Any]] = {
         # Permanent notice, above the navigation on every page.
         "disclaimer_bar_lead": "Not financial advice.",
         "disclaimer_bar_body": (
-            "Declared data, up to 45 days late, which may be incomplete or carry "
-            "errors from the source. Check it against the official source and with a "
-            "professional before investing."
+            "Data disclosed up to 45 days after trading —sometimes much later— which may "
+            "be incomplete or carry errors from the source. Check it against the official "
+            "source and with a professional before investing."
         ),
         "disclaimer_bar_link": "Legal notice",
         "footer_legal": "Legal",
@@ -613,8 +614,9 @@ TRANSLATIONS: dict[str, dict[str, Any]] = {
         "footer_feed": "New trade alerts (Atom)",
         "footer_health": "Service status",
         "footer_note": (
-            "PTRs are published up to 45 days after the trade: this platform reduces the lag "
-            "between a filing going public and you reading it, not the market's."
+            "The law allows up to 45 days to publish a PTR, and it is not always met: this "
+            "platform reduces the lag between a filing going public and you reading it, not "
+            "the market's."
         ),
         "meta_description": (
             "Tracking the stock trades declared by US politicians and public figures."
