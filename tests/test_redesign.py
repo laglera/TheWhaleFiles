@@ -82,3 +82,32 @@ class FaviconTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DeployIgnoreTests(unittest.TestCase):
+    """Lo que .vercelignore deja fuera no puede ser parte de la web."""
+
+    def test_no_ignore_pattern_drops_files_the_site_serves(self):
+        import fnmatch
+        from pathlib import Path
+
+        root = Path(__file__).resolve().parents[1]
+        served = [path.relative_to(root).as_posix() for path in (root / "app").rglob("*") if path.is_file()]
+        for raw in (root / ".vercelignore").read_text().splitlines():
+            pattern = raw.strip()
+            if not pattern or pattern.startswith("#") or pattern.startswith("!"):
+                continue
+            anchored = pattern.startswith("/")
+            name = pattern.strip("/")
+            for path in served:
+                if "__pycache__" in path or path.endswith(".pyc"):
+                    continue
+                parts = path.split("/")
+                # Sin barra delante, el patrón vale para cualquier nivel.
+                candidates = [path] if anchored else ["/".join(parts[i:]) for i in range(len(parts))]
+                for candidate in candidates:
+                    head = candidate.split("/")[0] if pattern.endswith("/") else candidate
+                    self.assertFalse(
+                        fnmatch.fnmatch(head, name) and (pattern.endswith("/") or head == candidate),
+                        f"{pattern!r} de .vercelignore deja fuera {path}",
+                    )

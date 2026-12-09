@@ -1513,7 +1513,10 @@ def favicon() -> Any:
     """Los navegadores lo piden en la raíz aunque la página diga otra cosa."""
     from fastapi.responses import FileResponse
 
-    return FileResponse(STATIC_DIR / "brand" / "favicon.ico", media_type="image/x-icon")
+    icon = STATIC_DIR / "brand" / "favicon.ico"
+    if not icon.exists():
+        raise HTTPException(status_code=404, detail="Not found")
+    return FileResponse(icon, media_type="image/x-icon")
 
 
 @app.get("/health")
