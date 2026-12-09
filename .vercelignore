@@ -20,4 +20,6 @@ scripts/
 LICENSE
 
 # Diseño del logo: brand/ se queda en el repositorio, no en la función.
-brand/
+# Con la barra delante: sin ella, el patrón también vale para
+# app/static/brand/ y Vercel dejaba la web sin logos ni iconos.
+/brand/
