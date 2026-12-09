@@ -1,0 +1,36 @@
+{
+  "brand": "TheWhaleFiles",
+  "tagline": "Lo que declaran congresistas y directivos, en un mismo sitio",
+  "brief": "Una web que reúne las operaciones bursátiles que congresistas de EEUU y altos directivos están obligados a declarar. Debe sentirse transparente, precisa e imparcial: muestra lo declarado, no acusa a nadie.",
+  "adjectives": ["transparente", "precisa", "imparcial", "cercana"],
+  "criteria": "Éxito: se lee a 16 px, funciona a un color, no se parece a Docker ni a Whalar y convive con el cobalto #494fdf de la web.",
+  "mockups": ["website", "favicon-tab", "app-icon", "social", "readme", "sticker"],
+  "nav": ["Perfiles", "Tendencias", "Operaciones"],
+  "brand_color": "#494fdf",
+  "greyscale": false,
+  "final": true,
+  "designer": "TheWhaleFiles",
+  "concepts": [
+    {
+      "name": "Carpeta-ballena",
+      "symbol": "twf-symbol.svg",
+      "lockup": "twf-horizontal.svg",
+      "stacked": "twf-stacked.svg",
+      "avatar": "web/twf-symbol-app-icon.svg",
+      "symbol_on_tile": "web/twf-symbol-white.svg",
+      "lockup_on_tile": "lockups/twf-horizontal-white.svg",
+      "stacked_on_tile": "lockups/twf-stacked-white.svg",
+      "symbol_on_dark": "twf-symbol-on-dark.svg",
+      "lockup_on_dark": "twf-horizontal-on-dark.svg",
+      "stacked_on_dark": "twf-stacked-on-dark.svg",
+      "idea": "La solapa de la carpeta tiene el perfil de una ballena: abres el expediente y ahí está.",
+      "rationale": [
+        "Se lee a la vez como carpeta (los expedientes) y como ballena (las grandes carteras)",
+        "Un canal blanco separa ballena y carpeta: funciona a un color, invertida y a 32 px",
+        "Cobalto de la web en dos tonos; el logotipo lleva la misma cola en el punto de la i"
+      ]
+    }
+  ],
+  "recommendation": "Carpeta-ballena como símbolo, con el logotipo thewhalefiles en Inter Tight trazada.",
+  "next_steps": ["Sustituir logo.png y el favicon de la web", "Búsqueda de marca registrada antes de registrarla"]
+}
