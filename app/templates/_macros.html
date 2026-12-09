@@ -131,3 +131,12 @@
 </nav>
 {%- endif -%}
 {%- endmacro %}
+
+{# Cuántos días tardó en declararse una operación; en ámbar, si incumple el
+   plazo de la STOCK Act. Vacío si el filing no trae fecha de operación. #}
+{% macro lag_note(trade, t) -%}
+{%- set lag = trade|disclosure_lag -%}
+{%- if lag is not none -%}
+<span class="lag{% if trade|is_late %} lag--late{% endif %}"{% if trade|is_late %} title="{{ t.lag_late_hint }}"{% endif %}>{{ t.lag_short.format(days=lag) }}</span>
+{%- endif -%}
+{%- endmacro %}

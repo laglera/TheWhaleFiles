@@ -6,163 +6,264 @@
    sitio a secas. #}
 {% block og_title %}{{ politician.name }} | TheWhaleFiles{% endblock %}
 
-{% block nav_action %}
-<a class="btn btn--primary btn--sm" href="/">{{ t.nav_back_index }}</a>
-{% endblock %}
-
 {% block body %}
-<div class="brand-canvas brand-canvas--profile">
-  <div class="canvas-decor" aria-hidden="true">
-    <span class="orb orb--1"></span>
-    <span class="orb orb--2"></span>
+<section class="profile-hero">
+  <div class="container">
+    <nav class="breadcrumb" aria-label="{{ t.breadcrumb_label }}">
+      <a href="/?lang={{ lang }}#perfiles">{{ t.nav_people }}</a>
+      <span aria-hidden="true">/</span>
+      <a href="/?lang={{ lang }}&amp;category={{ politician.category }}#perfiles">{{ t.cat_congress if politician.category == 'congress' else t.cat_business }}</a>
+      <span aria-hidden="true">/</span>
+      <span aria-current="page">{{ politician.name }}</span>
+    </nav>
+
+    <div class="identity">
+      {% set portrait_src = politician.name|photo_url_lg %}
+      <figure class="portrait{% if not portrait_src %} portrait--empty{% endif %}">
+        {% if portrait_src %}
+        <img src="{{ portrait_src }}" alt="{{ politician.name }}" width="450" height="562"
+             data-fallback="{{ ui.initials(politician.name) }}" data-slot="{{ politician.name|accent_slot }}" />
+        {% else %}
+        <span class="avatar avatar--portrait" data-slot="{{ politician.name|accent_slot }}">{{ ui.initials(politician.name) }}</span>
+        {% endif %}
+        {% if portrait_src and politician.photo_license %}
+        <figcaption>
+          {% set credit = t.profile_photo_credit.format(author=politician.photo_author|clean_author or 'Wikimedia Commons', license=politician.photo_license) %}
+          {% if politician.photo_source_url %}<a href="{{ politician.photo_source_url }}" target="_blank" rel="noopener noreferrer">{{ credit }}</a>{% else %}{{ credit }}{% endif %}
+        </figcaption>
+        {% endif %}
+      </figure>
+
+      <div class="identity__text">
+        <ul class="pills">
+          <li class="pill pill--brand">{{ t.labels.get(politician.chamber, politician.chamber) }}</li>
+          {% if politician.state %}<li class="pill">{{ politician.state }}</li>{% endif %}
+          {% if politician.category == 'congress' and politician.party and politician.party != 'Unknown' %}
+          <li class="pill">{{ t.labels.get(politician.party, politician.party) }}</li>
+          {% endif %}
+        </ul>
+        <h1>{{ politician.name }}</h1>
+        {% if bio_headline %}<p class="identity__headline">{{ bio_headline }}</p>{% endif %}
+        {% if dormant_since %}
+        <p class="stale-note">{{ t.profile_dormant.format(date=dormant_since|fdate) }}</p>
+        {% endif %}
+
+        {% if bio %}
+        <div class="identity__bio" data-clamp>
+          <p>{{ bio }}</p>
+        </div>
+        <p class="identity__source">
+          <button class="linkish" type="button" data-expand
+                  data-more="{{ t.profile_bio_more }}" data-less="{{ t.profile_bio_less }}" hidden>
+            {{ t.profile_bio_more }}
+          </button>
+          {% if bio_is_fallback %}<em>{{ t.profile_bio_other_lang }}</em> · {% endif %}
+          {% if politician.bio_source_url %}
+          <a href="{{ politician.bio_source_url }}" target="_blank" rel="noopener noreferrer">{{ t.profile_bio_source.format(source='Wikipedia') }}</a>
+          {% else %}
+          {{ t.profile_bio_source.format(source='Wikipedia') }}
+          {% endif %}
+        </p>
+        {% else %}
+        <p class="identity__bio identity__bio--empty">{{ t.profile_bio_empty }}</p>
+        {% endif %}
+
+        <div class="identity__actions">
+          <a class="btn btn--primary" href="/feed.xml?politician_id={{ politician.id }}">{{ t.profile_follow }}</a>
+          <a class="btn btn--ghost" href="/api/trades.csv?politician_id={{ politician.id }}">{{ t.profile_csv }}</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="metrics">
+      <div class="metric">
+        <span>{{ t.stat_trades }}</span>
+        <strong class="num">{{ '{:,.0f}'.format(total_trades) }}</strong>
+        <small class="num">
+          <b class="text-buy">{{ '{:,.0f}'.format(side_counts.buy) }} {{ t.side_buys|lower }}</b> ·
+          <b class="text-sell">{{ '{:,.0f}'.format(side_counts.sell) }} {{ t.side_sells|lower }}</b>
+          {%- if side_counts.other %} · {{ '{:,.0f}'.format(side_counts.other) }} {{ t.side_other|lower }}{% endif %}
+        </small>
+      </div>
+      <div class="metric">
+        <span>{{ t.stat_capital }}</span>
+        <strong class="num">{{ ui.money(total_amount) }}</strong>
+        {% if declared_range %}
+        <small class="num">
+          {%- if declared_range.max is none -%}
+          {{ t.stat_range_open.format(min=declared_range.min|short_money) }}
+          {%- else -%}
+          {{ t.stat_range.format(min=declared_range.min|short_money, max=declared_range.max|short_money) }}
+          {%- endif -%}
+        </small>
+        {% else %}
+        <small>{{ t.stat_capital_sub }}</small>
+        {% endif %}
+        {# Lo que no entra en el volumen, con su cifra: una concesión de
+           $141B no es una compra, pero callarla también desinforma. #}
+        {% if side_volume.other %}
+        <small>{{ t['stat_non_market_1' if side_counts.other == 1 else 'stat_non_market_n'].format(amount=ui.money(side_volume.other), n='{:,.0f}'.format(side_counts.other)) }}</small>
+        {% endif %}
+        {% if side_volume.buy or side_volume.sell %}
+        <small>{{ t.stat_split_volume.format(buy=ui.money(side_volume.buy), sell=ui.money(side_volume.sell)) }}</small>
+        {% endif %}
+      </div>
+      <div class="metric">
+        <span>{{ t.stat_lag_title }}</span>
+        {% if typical_lag is not none %}
+        <strong class="num">{{ t.days_value.format(days=typical_lag) }}</strong>
+        <small>
+          {{ days_text(t, 'stat_lag', typical_lag) }}
+          {%- if late_filings %} · <b class="text-warn">{{ t.stat_late.format(n=late_filings) }}</b>{% endif %}
+          {%- if suspect_dates %} · {{ t.stat_suspect.format(n=suspect_dates) }}{% endif %}
+        </small>
+        {% else %}
+        <strong>—</strong>
+        <small>{{ t.trade_date_missing_hint }}</small>
+        {% endif %}
+      </div>
+      <div class="metric">
+        <span>{{ t.stat_last_trade }}</span>
+        <strong class="num">{{ latest_trade.reported_date|fdate if latest_trade else '—' }}</strong>
+        {# La publicación es la fecha de la burocracia; quien opera quiere
+           también la de la operación. #}
+        {% if latest_trade and latest_trade.transaction_date %}
+        <small>{{ t.stat_last_traded.format(date=latest_trade.transaction_date|fdate) }}</small>
+        {% else %}
+        <small>{{ t.stat_last_sub }}</small>
+        {% endif %}
+      </div>
+    </div>
+
+    {% if politician.category != 'business' %}
+    <p class="note">{{ t.wealth_congress_note }}</p>
+    {% endif %}
   </div>
+</section>
 
-  <header class="profile">
-    <div class="profile__inner">
-      <a class="back-link" href="/">← {{ t.profile_back }}</a>
+<nav class="section-nav" aria-label="{{ t.profile_sections }}">
+  <div class="container section-nav__inner">
+    <a href="#historial">{{ t.history_title }}</a>
+    {% if year_activity %}<a href="#actividad">{{ t.activity_title }}</a>{% endif %}
+    {% if performance or side_counts.buy %}<a href="#rentabilidad">{{ t.perf_title }}</a>{% endif %}
+    {% if wealth and wealth.positions %}<a href="#patrimonio">{{ t.wealth_title }}</a>{% endif %}
+    {% if derivatives and derivatives.positions %}<a href="#derivados">{{ t.derivatives_title }}</a>{% endif %}
+  </div>
+</nav>
 
-      <div class="profile__grid">
-        {% set portrait = politician.name|photo_url_lg %}
-        <div class="portrait">
-          {% if portrait %}
-          <figure class="portrait__frame">
-            <img src="{{ portrait }}" alt="{{ politician.name }}" width="450" height="562"
-                 data-fallback="{{ ui.initials(politician.name) }}" data-slot="{{ politician.name|accent_slot }}" />
-          </figure>
-          {% if politician.photo_license %}
-          <p class="portrait__credit">
-            {% if politician.photo_source_url %}
-            <a href="{{ politician.photo_source_url }}" target="_blank" rel="noopener noreferrer">
-              {{ t.profile_photo_credit.format(author=politician.photo_author|clean_author or 'Wikimedia Commons', license=politician.photo_license) }}
-            </a>
-            {% else %}
-            {{ t.profile_photo_credit.format(author=politician.photo_author|clean_author or 'Wikimedia Commons', license=politician.photo_license) }}
-            {% endif %}
-          </p>
-          {% endif %}
-          {% else %}
-          <div class="portrait__frame portrait__frame--empty">
-            <span class="avatar" data-slot="{{ politician.name|accent_slot }}">
-              {{ ui.initials(politician.name) }}
-            </span>
-          </div>
-          {% endif %}
+{% if year_activity or top_tickers %}
+<section class="section" id="actividad">
+  <div class="container two-up">
+    {% if year_activity %}
+    <div class="card">
+      <h2 class="card__title">{{ t.activity_title }}</h2>
+      <p class="card__sub">{{ t.activity_sub }}</p>
+      <div class="year-chart" role="img"
+           aria-label="{{ t.activity_aria.format(first=year_activity[0].year, last=year_activity[-1].year) }}">
+        {% for item in year_activity %}
+        <div class="year-chart__col" title="{{ item.year }}: {{ item.buy }} {{ t.side_buys|lower }}, {{ item.sell }} {{ t.side_sells|lower }}">
+          <span class="year-chart__bar year-chart__bar--sell" style="height: {{ item.sell_pct|round(1) }}%"></span>
+          <span class="year-chart__bar year-chart__bar--buy" style="height: {{ item.buy_pct|round(1) }}%"></span>
         </div>
-
-        <div class="identity">
-          <div class="identity__top">
-            <div>
-              <p class="identity__kicker">
-                <i class="dot dot--{{ politician.category }}"></i>
-                {{ t.labels.get(politician.chamber, politician.chamber) }}{% if politician.state %} · {{ politician.state }}{% endif %}
-                {%- if politician.category == 'congress' and politician.party and politician.party != 'Unknown' %}
-                · {{ t.labels.get(politician.party, politician.party) }}
-                {%- endif %}
-              </p>
-              <h1>{{ politician.name }}</h1>
-              {% if dormant_since %}
-              <p class="stale-note">{{ t.profile_dormant.format(date=dormant_since|fdate) }}</p>
-              {% endif %}
-              {% if bio_headline %}
-              <p class="identity__headline">{{ bio_headline }}</p>
-              {% endif %}
-            </div>
-          </div>
-
-          {% if bio %}
-          <div class="identity__bio" data-clamp>
-            <p>{{ bio }}</p>
-          </div>
-          <p class="identity__source">
-            <button class="linkish" type="button" data-expand
-                    data-more="{{ t.profile_bio_more }}" data-less="{{ t.profile_bio_less }}" hidden>
-              {{ t.profile_bio_more }}
-            </button>
-            {% if bio_is_fallback %}<em>{{ t.profile_bio_other_lang }}</em> · {% endif %}
-            {% if politician.bio_source_url %}
-            <a href="{{ politician.bio_source_url }}" target="_blank" rel="noopener noreferrer">
-              {{ t.profile_bio_source.format(source='Wikipedia') }}
-            </a>
-            {% else %}
-            {{ t.profile_bio_source.format(source='Wikipedia') }}
-            {% endif %}
-          </p>
-          {% else %}
-          <p class="identity__bio identity__bio--empty">{{ t.profile_bio_empty }}</p>
-          {% endif %}
-        </div>
+        {% endfor %}
       </div>
-
-      <div class="metric-band">
-        <div class="metric">
-          <span>{{ t.stat_trades }}</span>
-          <strong>{{ '{:,.0f}'.format(total_trades) }}</strong>
-          <small>{{ t.stat_ops_declared }}</small>
-        </div>
-        <div class="metric">
-          <span>{{ t.stat_capital }}</span>
-          <strong>{{ ui.money(total_amount) }}</strong>
-          {% if declared_range %}
-          <small>
-            {%- if declared_range.max is none -%}
-            {{ t.stat_range_open.format(min=declared_range.min|short_money) }}
-            {%- else -%}
-            {{ t.stat_range.format(min=declared_range.min|short_money, max=declared_range.max|short_money) }}
-            {%- endif -%}
-          </small>
-          {% else %}
-          <small>{{ t.stat_capital_sub }}</small>
-          {% endif %}
-          {# Lo que no entra en el volumen, con su cifra: una concesión de
-             $141B no es una compra, pero callarla también desinforma. #}
-          {% if side_volume.other %}
-          <small>{{ t['stat_non_market_1' if side_counts.other == 1 else 'stat_non_market_n'].format(amount=ui.money(side_volume.other), n='{:,.0f}'.format(side_counts.other)) }}</small>
-          {% endif %}
-        </div>
-        <div class="metric">
-          <span>{{ t.stat_split }}</span>
-          <strong class="metric__split">
-            <i class="swatch swatch--buy"></i>{{ '{:,.0f}'.format(side_counts.buy) }}
-            <em>/</em>
-            <i class="swatch swatch--sell"></i>{{ '{:,.0f}'.format(side_counts.sell) }}
-          </strong>
-          {% if side_volume.buy or side_volume.sell %}
-          <small>{{ t.stat_split_volume.format(buy=ui.money(side_volume.buy), sell=ui.money(side_volume.sell)) }}</small>
-          {% else %}
-          <small>{{ t.stat_split_sub }}</small>
-          {% endif %}
-        </div>
-        <div class="metric">
-          <span>{{ t.stat_last_trade }}</span>
-          <strong>{{ latest_trade.reported_date|fdate if latest_trade else '—' }}</strong>
-          {# La publicación es la fecha de la burocracia; quien opera quiere
-             también la de la operación. #}
-          {% if latest_trade and latest_trade.transaction_date %}
-          <small>{{ t.stat_last_traded.format(date=latest_trade.transaction_date|fdate) }}</small>
-          {% endif %}
-          {% if typical_lag is not none %}
-          <small>
-            {{ days_text(t, 'stat_lag', typical_lag) }}
-            {%- if late_filings %} · {{ t.stat_late.format(n=late_filings) }}{% endif %}
-            {%- if suspect_dates %} · {{ t.stat_suspect.format(n=suspect_dates) }}{% endif %}
-          </small>
-          {% else %}
-          <small>{{ t.stat_last_sub }}</small>
-          {% endif %}
-        </div>
+      <div class="year-chart__axis num" aria-hidden="true">
+        {% for item in year_activity %}<span>{{ "'" ~ (item.year|string)[2:] }}</span>{% endfor %}
       </div>
+      <div class="legend">
+        <span><i class="swatch swatch--buy"></i>{{ t.side_buys }}</span>
+        <span><i class="swatch swatch--sell"></i>{{ t.side_sells }}</span>
+      </div>
+    </div>
+    {% endif %}
 
-      {% if politician.category != 'business' %}
-      <p class="profile-note">{{ t.wealth_congress_note }}</p>
+    {% if top_tickers %}
+    <div class="card">
+      <h2 class="card__title">{{ t.digest_positions }}</h2>
+      <p class="card__sub">{{ t.concentration_sub.format(total=ui.money(total_amount)) }}</p>
+      {% set max_share = top_tickers|map(attribute='share')|max %}
+      <ul class="bars bars--wide">
+        {% for item in top_tickers %}
+        <li class="bar-row">
+          <b>{{ item.symbol }}</b>
+          <span class="bar-track"><span class="bar-fill" style="width: {{ (item.share / max_share * 100)|round(1) if max_share else 0 }}%"></span></span>
+          <span class="num">{{ ui.money(item.volume) }}</span>
+          <span class="num muted">{%- if 0 < item.share < 1 -%}&lt;1%{%- else -%}{{ item.share|round(0)|int }}%{%- endif -%}</span>
+        </li>
+        {% endfor %}
+      </ul>
+      {% if other_tickers %}<p class="card__foot">{{ t.digest_more_positions.format(n=other_tickers) }}</p>{% endif %}
+    </div>
+    {% endif %}
+  </div>
+</section>
+{% endif %}
+
+{% if performance %}
+<section class="section section--tight" id="rentabilidad">
+  <div class="container">
+    <div class="perf">
+      <div class="perf__intro">
+        <h2>{{ t.perf_title }}</h2>
+        <p>{{ t.perf_sub.format(hold=performance.hold_sessions, cost=performance.cost_bps|int, benchmark=performance.benchmark) }}</p>
+        {% if performance.available %}
+        <p class="perf__warn">{{ t.perf_sample_value.format(trades=performance.copied_trades, sessions=performance.sessions, start=performance.start|fdate, end=performance.end|fdate) }}. {{ t.perf_disclaimer }}</p>
+        {% else %}
+        <p class="perf__warn">{{ t.perf_disclaimer }}</p>
+        {% endif %}
+      </div>
+      {% if performance.available %}
+      <div class="perf__grid">
+        <div><span>{{ t.perf_total }}</span><b class="num">{{ ui.pct(performance.total_return) }}</b><small>{{ t.perf_vs_benchmark.format(benchmark=performance.benchmark, value=ui.pct(performance.benchmark_return)) }}</small></div>
+        <div><span>{{ t.perf_alpha }}</span><b class="num">{{ ui.pct(performance.alpha) }}</b><small>{{ t.perf_alpha_sub.format(beta=ui.ratio(performance.beta)) }}</small></div>
+        <div><span>Sharpe · Sortino</span><b class="num">{{ ui.ratio(performance.sharpe) }} · {{ ui.ratio(performance.sortino) }}</b><small>{{ t.perf_sharpe_sub.format(rf=ui.pct(performance.risk_free_rate, false)) }}</small></div>
+        <div><span>{{ t.perf_drawdown }}</span><b class="num">{{ ui.pct(performance.max_drawdown) }}</b><small>{{ t.perf_drawdown_sub.format(benchmark=performance.benchmark, value=ui.pct(performance.benchmark_max_drawdown)) }}</small></div>
+      </div>
+      {% else %}
+      <p class="perf__empty">{{ t.perf_unavailable.format(signals=performance.signals, priced=performance.priced_signals, trades=performance.copied_trades) }}</p>
       {% endif %}
     </div>
-  </header>
-</div>
+
+    {% if performance.available %}
+    <details class="perf-more">
+      <summary>{{ t.perf_more }}</summary>
+      <dl>
+        <div><dt>{{ t.perf_cagr }}</dt><dd class="num">{{ ui.pct(performance.cagr) }}</dd></div>
+        <div><dt>{{ t.perf_volatility }}</dt><dd class="num">{{ ui.pct(performance.volatility, false) }}</dd></div>
+        <div><dt>{{ t.perf_correlation }}</dt><dd class="num">{{ ui.ratio(performance.correlation) }}</dd></div>
+        <div><dt>{{ t.perf_tracking }}</dt><dd class="num">{{ ui.pct(performance.tracking_error, false) }}</dd></div>
+        <div><dt>{{ t.perf_ir }}</dt><dd class="num">{{ ui.ratio(performance.information_ratio) }}</dd></div>
+        <div><dt>{{ t.perf_win_rate }}</dt><dd class="num">{{ ui.pct(performance.win_rate, false) }}</dd></div>
+        <div><dt>{{ t.perf_avg_win_loss }}</dt><dd class="num">{{ ui.pct(performance.avg_win) }} / {{ ui.pct(performance.avg_loss) }}</dd></div>
+        <div><dt>{{ t.perf_payoff }}</dt><dd class="num">{{ ui.ratio(performance.payoff_ratio) }}</dd></div>
+        <div><dt>{{ t.perf_ic }}</dt><dd class="num">{{ ui.ratio(performance.information_coefficient) }}</dd></div>
+      </dl>
+    </details>
+    {% endif %}
+    {% if performance.computed_at %}
+    <p class="note">{{ t.perf_computed.format(when=performance.computed_at|fdate('time')) }}</p>
+    {% endif %}
+  </div>
+</section>
+{% elif side_counts.buy %}
+{# Sin cálculo guardado todavía: la sección se anuncia en vez de desaparecer,
+   que parecía que la ficha no la tuviera. #}
+<section class="section section--tight" id="rentabilidad">
+  <div class="container">
+    <div class="perf">
+      <div class="perf__intro">
+        <h2>{{ t.perf_title }}</h2>
+        <p>{{ t.perf_pending }}</p>
+      </div>
+    </div>
+  </div>
+</section>
+{% endif %}
 
 {% if wealth and wealth.positions %}
-<section class="band band--soft band--profile" id="patrimonio">
-  <div class="inner">
-    <div class="band-head">
+<section class="section section--soft" id="patrimonio">
+  <div class="container">
+    <div class="section-head">
       <div>
         <h2>{{ t.wealth_title }}</h2>
         <p>{{ t.wealth_sub }}</p>
@@ -172,12 +273,10 @@
         {% if wealth.valued %}
         {# Con precios de hace días el total no es el de hoy: se apaga y se
            marca como aproximado, no sólo se avisa debajo. #}
-        <strong {% if wealth.stale %}class="wealth-total--stale" title="{{ t.wealth_stale_short.format(age=age_text(t, wealth.stale_hours)) }}"{% endif %}>
+        <strong class="num{% if wealth.stale %} wealth-total--stale{% endif %}"{% if wealth.stale %} title="{{ t.wealth_stale_short.format(age=age_text(t, wealth.stale_hours)) }}"{% endif %}>
           {%- if wealth.stale %}≈ {% endif %}{{ ui.money(wealth.total, wealth.currency) -}}
         </strong>
-        <small>
-          {{ t.wealth_positions }}: {{ wealth.valued }}{% if wealth.missing %} · {{ t.wealth_missing_short.format(n=wealth.missing) }}{% endif %}
-        </small>
+        <small>{{ t.wealth_positions }}: {{ wealth.valued }}{% if wealth.missing %} · {{ t.wealth_missing_short.format(n=wealth.missing) }}{% endif %}</small>
         {% else %}
         <strong class="wealth-total--empty">{{ t.wealth_unavailable }}</strong>
         <small>{{ t.wealth_positions }}: {{ wealth.positions|length }}</small>
@@ -188,92 +287,70 @@
     {# Si el refresco programado falla, la ficha sigue sirviendo la caché: que
        se vea que esos precios ya no son los del mercado. #}
     {% if wealth.stale %}
-    <p class="stale-note" role="status">
-      {{ t.wealth_stale.format(age=age_text(t, wealth.stale_hours)) }}
-    </p>
+    <p class="stale-note" role="status">{{ t.wealth_stale.format(age=age_text(t, wealth.stale_hours)) }}</p>
     {% endif %}
 
-    <div class="ledger ledger--wealth">
-      <div class="ledger__head">
-        <span>{{ t.history_security }}</span>
-        <span>{{ t.wealth_shares }}</span>
-        <span>{{ t.wealth_price }}</span>
-        <span>{{ t.wealth_as_of }}</span>
-        <span class="ledger__amount-head">{{ t.wealth_value }}</span>
-      </div>
-      {% for position in wealth.positions %}
-      <div class="ledger__row{% if position.stale %} ledger__row--stale{% endif %}">
-        <div class="ledger__symbol">
-          <span class="avatar avatar--sm" data-slot="{{ position.symbol|accent_slot }}">
-            {{ ui.initials(position.symbol) }}
-          </span>
-          <div>
-            <b>{{ position.symbol }}</b>
-            {% if position.name and position.name != position.symbol %}
-            <small>{{ position.name }}</small>
-            {% endif %}
-          </div>
-        </div>
-        {# data-label alimenta el encabezado de cada dato en móvil, donde la
-           cabecera de la tabla no cabe y las cifras quedarían sin nombre. El
-           valor va envuelto en un solo bloque: suelto, cada nota (<em>) era
-           otro hueco de la fila y la cifra quedaba partida entre la etiqueta
-           y sus notas. #}
-        <span class="ledger__date" data-label="{{ t.wealth_shares }}"><span class="ledger__value">
-          {{ '{:,.0f}'.format(position.shares_now) }}
-          {% if position.split_factor != 1 %}
-          <em>{{ t.wealth_split.format(declared='{:,.0f}'.format(position.shares), factor='{:g}'.format(position.split_factor)) }}</em>
-          {% endif %}
-          {% if position.shares_indirect %}
-          <em>{{ t.wealth_indirect.format(n='{:,.0f}'.format(position.shares_indirect)) }}</em>
-          {% endif %}
-        </span></span>
-        <span class="ledger__date ledger__price" data-label="{{ t.wealth_price }}"><span class="ledger__value">
-          {%- if position.price -%}
-          {%- if position.currency == 'USD' -%}
-          ${{ '{:,.2f}'.format(position.price) }}
-          {%- else -%}
-          {{ '{:,.2f}'.format(position.price) }} {{ position.currency }}
-          {%- endif -%}
-          {%- if position.change_pct is not none %}
-          <i class="delta delta--{{ 'up' if position.change_pct >= 0 else 'down' }}">
-            {{ '{:+.2f}'.format(position.change_pct) }}%
-          </i>
-          {%- endif -%}
-          {%- else -%}
-          <em>{{ t.wealth_no_price }}</em>
-          {%- endif -%}
-        </span></span>
-        <span class="ledger__date" data-label="{{ t.wealth_as_of }}">{{ position.as_of|fdate }}</span>
-        <span class="ledger__amount" data-label="{{ t.wealth_value }}"><span class="ledger__value">
-          {%- if position.value is not none -%}{{ ui.money(position.value, wealth.currency) }}
-          {%- elif position.missing_reason == 'fx' -%}<em>{{ t.wealth_no_fx }}</em>
-          {%- else -%}—{%- endif -%}
-          {%- if position.dividends %}
-          <em class="ledger__dividends">{{ t.wealth_position_dividends.format(amount=ui.money(position.dividends, wealth.currency), n=position.dividend_payments, date=position.last_dividend|fdate) }}</em>
-          {%- endif -%}
-        </span></span>
-      </div>
-      {% endfor %}
+    <div class="table-wrap">
+      <table class="trade-table">
+        <thead>
+          <tr>
+            <th scope="col">{{ t.history_security }}</th>
+            <th scope="col" class="num-col">{{ t.wealth_shares }}</th>
+            <th scope="col" class="num-col">{{ t.wealth_price }}</th>
+            <th scope="col">{{ t.wealth_as_of }}</th>
+            <th scope="col" class="num-col">{{ t.wealth_value }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for position in wealth.positions %}
+          <tr{% if position.stale %} class="is-stale"{% endif %}>
+            <td>
+              <b>{{ position.symbol }}</b>
+              {% if position.name and position.name != position.symbol %}<small>{{ position.name }}</small>{% endif %}
+            </td>
+            <td class="num-col num">
+              {{ '{:,.0f}'.format(position.shares_now) }}
+              {% if position.split_factor != 1 %}<small>{{ t.wealth_split.format(declared='{:,.0f}'.format(position.shares), factor='{:g}'.format(position.split_factor)) }}</small>{% endif %}
+              {% if position.shares_indirect %}<small>{{ t.wealth_indirect.format(n='{:,.0f}'.format(position.shares_indirect)) }}</small>{% endif %}
+            </td>
+            <td class="num-col num">
+              {%- if position.price -%}
+              {%- if position.currency == 'USD' -%}${{ '{:,.2f}'.format(position.price) }}{%- else -%}{{ '{:,.2f}'.format(position.price) }} {{ position.currency }}{%- endif -%}
+              {%- if position.change_pct is not none %}
+              <small class="delta delta--{{ 'up' if position.change_pct >= 0 else 'down' }}">{{ '{:+.2f}'.format(position.change_pct) }}%</small>
+              {%- endif -%}
+              {%- else -%}<em class="muted">{{ t.wealth_no_price }}</em>{%- endif -%}
+            </td>
+            <td class="num">{{ position.as_of|fdate }}</td>
+            <td class="num-col num">
+              {%- if position.value is not none -%}<b>{{ ui.money(position.value, wealth.currency) }}</b>
+              {%- elif position.missing_reason == 'fx' -%}<em class="muted">{{ t.wealth_no_fx }}</em>
+              {%- else -%}—{%- endif -%}
+              {%- if position.dividends %}
+              <small>{{ t.wealth_position_dividends.format(amount=ui.money(position.dividends, wealth.currency), n=position.dividend_payments, date=position.last_dividend|fdate) }}</small>
+              {%- endif -%}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
     </div>
 
-    <p class="more-note more-note--left">
+    <p class="note">
       {{ t.wealth_disclaimer }}
       {% if wealth.missing %} {{ t.wealth_missing.format(n=wealth.missing) }}{% endif %}
       {% if wealth.dividends %} {{ t.wealth_dividends.format(amount=ui.money(wealth.dividends, wealth.currency)) }}{% endif %}
       {% if wealth.converted %} {{ t.wealth_converted.format(n=wealth.converted, currency=wealth.currency) }}{% endif %}
-      {% if wealth.fetched_at %}
-      · {{ t.wealth_updated.format(when=wealth.fetched_at|fdate('time'), source=price_source) }}
-      {% endif %}
+      {% if wealth.fetched_at %} · {{ t.wealth_updated.format(when=wealth.fetched_at|fdate('time'), source=price_source) }}{% endif %}
     </p>
   </div>
 </section>
 {% endif %}
 
 {% if derivatives and derivatives.positions %}
-<section class="band band--soft band--profile" id="derivados">
-  <div class="inner">
-    <div class="band-head">
+<section class="section section--soft" id="derivados">
+  <div class="container">
+    <div class="section-head">
       <div>
         <h2>{{ t.derivatives_title }}</h2>
         <p>{{ t.derivatives_sub }}</p>
@@ -281,7 +358,7 @@
       <div class="wealth-total">
         <span>{{ t.derivatives_total }}</span>
         {% if derivatives.valued %}
-        <strong {% if derivatives.stale %}class="wealth-total--stale" title="{{ t.wealth_stale_short.format(age=age_text(t, derivatives.stale_hours)) }}"{% endif %}>
+        <strong class="num{% if derivatives.stale %} wealth-total--stale{% endif %}"{% if derivatives.stale %} title="{{ t.wealth_stale_short.format(age=age_text(t, derivatives.stale_hours)) }}"{% endif %}>
           {%- if derivatives.stale %}≈ {% endif %}{{ ui.money(derivatives.total, derivatives.currency) -}}
         </strong>
         {% else %}
@@ -291,162 +368,42 @@
       </div>
     </div>
 
-    <div class="ledger ledger--wealth">
-      <div class="ledger__head">
-        <span>{{ t.derivatives_security }}</span>
-        <span>{{ t.derivatives_underlying }}</span>
-        <span>{{ t.derivatives_strike }}</span>
-        <span>{{ t.derivatives_expiration }}</span>
-        <span class="ledger__amount-head">{{ t.derivatives_value }}</span>
-      </div>
-      {% for item in derivatives.positions %}
-      <div class="ledger__row">
-        <div class="ledger__symbol">
-          <span class="avatar avatar--sm" data-slot="{{ item.symbol|accent_slot }}">
-            {{ ui.initials(item.symbol) }}
-          </span>
-          <div>
-            <b>{{ item.symbol }}</b>
-            <small>{{ item.title }}</small>
-          </div>
-        </div>
-        <span class="ledger__date" data-label="{{ t.derivatives_underlying }}">{{ '{:,.0f}'.format(item.underlying_shares) }}</span>
-        <span class="ledger__date" data-label="{{ t.derivatives_strike }}">
-          {%- if item.exercise_price -%}${{ '{:,.2f}'.format(item.exercise_price) }}{%- else -%}<em>{{ t.derivatives_no_strike }}</em>{%- endif -%}
-        </span>
-        <span class="ledger__date" data-label="{{ t.derivatives_expiration }}">
-          {%- if item.expiration -%}{{ item.expiration|fdate }}{%- else -%}—{%- endif -%}
-        </span>
-        <span class="ledger__amount" data-label="{{ t.derivatives_value }}">
-          {%- if item.value is none -%}<em>{{ t.wealth_no_price }}</em>
-          {%- elif item.in_the_money -%}{{ ui.money(item.value, derivatives.currency) }}
-          {%- else -%}<em>{{ t.derivatives_out_of_money }}</em>{%- endif -%}
-        </span>
-      </div>
-      {% endfor %}
-    </div>
-
-    <p class="more-note more-note--left">{{ t.derivatives_disclaimer }}</p>
-  </div>
-</section>
-{% endif %}
-
-{% if performance %}
-<section class="band band--light band--profile" id="rentabilidad">
-  <div class="inner">
-    <div class="band-head">
-      <div>
-        <h2>{{ t.perf_title }}</h2>
-        <p>{{ t.perf_sub.format(hold=performance.hold_sessions, cost=performance.cost_bps|int, benchmark=performance.benchmark) }}</p>
-      </div>
-    </div>
-
-    {% if performance.available %}
-    <div class="metric-band metric-band--perf">
-      <div class="metric">
-        <span>{{ t.perf_total }}</span>
-        <strong>{{ ui.pct(performance.total_return) }}</strong>
-        <small>{{ t.perf_vs_benchmark.format(benchmark=performance.benchmark, value=ui.pct(performance.benchmark_return)) }}</small>
-      </div>
-      <div class="metric">
-        <span>{{ t.perf_alpha }}</span>
-        <strong>{{ ui.pct(performance.alpha) }}</strong>
-        <small>{{ t.perf_alpha_sub.format(beta=ui.ratio(performance.beta)) }}</small>
-      </div>
-      <div class="metric">
-        <span>Sharpe · Sortino</span>
-        <strong>{{ ui.ratio(performance.sharpe) }} · {{ ui.ratio(performance.sortino) }}</strong>
-        <small>{{ t.perf_sharpe_sub.format(rf=ui.pct(performance.risk_free_rate, false)) }}</small>
-      </div>
-      <div class="metric">
-        <span>{{ t.perf_drawdown }}</span>
-        <strong>{{ ui.pct(performance.max_drawdown) }}</strong>
-        <small>{{ t.perf_drawdown_sub.format(benchmark=performance.benchmark, value=ui.pct(performance.benchmark_max_drawdown)) }}</small>
-      </div>
-    </div>
-
-    <div class="perf-table">
-      <dl>
-        <div><dt>{{ t.perf_cagr }}</dt><dd>{{ ui.pct(performance.cagr) }}</dd></div>
-        <div><dt>{{ t.perf_volatility }}</dt><dd>{{ ui.pct(performance.volatility, false) }}</dd></div>
-        <div><dt>{{ t.perf_correlation }}</dt><dd>{{ ui.ratio(performance.correlation) }}</dd></div>
-        <div><dt>{{ t.perf_tracking }}</dt><dd>{{ ui.pct(performance.tracking_error, false) }}</dd></div>
-        <div><dt>{{ t.perf_ir }}</dt><dd>{{ ui.ratio(performance.information_ratio) }}</dd></div>
-        <div><dt>{{ t.perf_win_rate }}</dt><dd>{{ ui.pct(performance.win_rate, false) }}</dd></div>
-        <div><dt>{{ t.perf_avg_win_loss }}</dt><dd>{{ ui.pct(performance.avg_win) }} / {{ ui.pct(performance.avg_loss) }}</dd></div>
-        <div><dt>{{ t.perf_payoff }}</dt><dd>{{ ui.ratio(performance.payoff_ratio) }}</dd></div>
-        <div><dt>{{ t.perf_ic }}</dt><dd>{{ ui.ratio(performance.information_coefficient) }}</dd></div>
-        <div><dt>{{ t.perf_sample }}</dt><dd>{{ t.perf_sample_value.format(trades=performance.copied_trades, sessions=performance.sessions, start=performance.start|fdate, end=performance.end|fdate) }}</dd></div>
-      </dl>
-    </div>
-    {% else %}
-    <p class="empty-state">{{ t.perf_unavailable.format(signals=performance.signals, priced=performance.priced_signals, trades=performance.copied_trades) }}</p>
-    {% endif %}
-
-    <p class="more-note more-note--left">
-      {{ t.perf_disclaimer }}
-      {% if performance.computed_at %} · {{ t.perf_computed.format(when=performance.computed_at|fdate('time')) }}{% endif %}
-    </p>
-  </div>
-</section>
-{% elif side_counts.buy %}
-{# Sin cálculo guardado todavía: la sección se anuncia en vez de desaparecer,
-   que parecía que la ficha no la tuviera. #}
-<section class="band band--light band--profile" id="rentabilidad">
-  <div class="inner">
-    <div class="band-head">
-      <div>
-        <h2>{{ t.perf_title }}</h2>
-      </div>
-    </div>
-    <p class="empty-state">{{ t.perf_pending }}</p>
-  </div>
-</section>
-{% endif %}
-
-{% if top_tickers %}
-<section class="band band--soft band--profile">
-  <div class="inner">
-    <div class="viz-grid">
-      <div class="card">
-        <h3 class="card__title">{{ t.trends_top_title }}</h3>
-        <p class="card__sub">{{ t.profile_top_sub.format(n=top_tickers|length) }}</p>
-        {% set max_volume = top_tickers|map(attribute='volume')|max %}
-        <div class="bars">
-          {% for item in top_tickers %}
-          {% set ratio = item.volume / max_volume if max_volume else 0 %}
-          {% set step = 7 - [[(ratio * 6)|round(0, 'ceil')|int, 1]|max, 6]|min %}
-          <div class="bar-row">
-            <span class="bar-row__label">{{ item.symbol }}</span>
-            <span class="bar-track">
-              <span
-                class="bar-fill bar-fill--{{ step }}"
-                style="width: {{ (ratio * 100)|round(1) }}%"
-              ></span>
-            </span>
-            <span class="bar-row__value">
-              {{ '{:,.0f}'.format(item.operations) }} {{ t.ops_short }} · {{ ui.money(item.volume) }}
-            </span>
-          </div>
+    <div class="table-wrap">
+      <table class="trade-table">
+        <thead>
+          <tr>
+            <th scope="col">{{ t.derivatives_security }}</th>
+            <th scope="col" class="num-col">{{ t.derivatives_underlying }}</th>
+            <th scope="col" class="num-col">{{ t.derivatives_strike }}</th>
+            <th scope="col">{{ t.derivatives_expiration }}</th>
+            <th scope="col" class="num-col">{{ t.derivatives_value }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in derivatives.positions %}
+          <tr>
+            <td><b>{{ item.symbol }}</b><small>{{ item.title }}</small></td>
+            <td class="num-col num">{{ '{:,.0f}'.format(item.underlying_shares) }}</td>
+            <td class="num-col num">{%- if item.exercise_price -%}${{ '{:,.2f}'.format(item.exercise_price) }}{%- else -%}<em class="muted">{{ t.derivatives_no_strike }}</em>{%- endif -%}</td>
+            <td class="num">{%- if item.expiration -%}{{ item.expiration|fdate }}{%- else -%}—{%- endif -%}</td>
+            <td class="num-col num">
+              {%- if item.value is none -%}<em class="muted">{{ t.wealth_no_price }}</em>
+              {%- elif item.in_the_money -%}<b>{{ ui.money(item.value, derivatives.currency) }}</b>
+              {%- else -%}<em class="muted">{{ t.derivatives_out_of_money }}</em>{%- endif -%}
+            </td>
+          </tr>
           {% endfor %}
-        </div>
-      </div>
-
-      <div class="card">
-        <h3 class="card__title">{{ t.trends_split_title }}</h3>
-        <p class="card__sub">
-          {{ t.trends_split_sub_profile.format(n='{:,.0f}'.format(total_trades)) }}
-        </p>
-        {{ ui.split_chart(side_counts, t) }}
-      </div>
+        </tbody>
+      </table>
     </div>
+    <p class="note">{{ t.derivatives_disclaimer }}</p>
   </div>
 </section>
 {% endif %}
 
-<section class="band band--light band--profile" id="historial">
-  <div class="inner">
-    <div class="band-head">
+<section class="section" id="historial">
+  <div class="container">
+    <div class="section-head">
       <div>
         <h2>{{ t.history_title }}</h2>
         <p>{{ t.history_sub }}</p>
@@ -454,48 +411,46 @@
     </div>
 
     {% if trades %}
-    <div class="ledger">
-      <div class="ledger__head">
-        <span>{{ t.history_type }}</span>
-        <span>{{ t.history_security }}</span>
-        <span>{{ t.history_date }}</span>
-        <span class="ledger__amount-head">{{ t.history_amount }}</span>
-      </div>
-      {% for trade in trades %}
-      <div class="ledger__row">
-        {{ ui.side_tag(trade.trade_type, t) }}
-        <div class="ledger__symbol">
-          <span class="avatar avatar--sm" data-slot="{{ trade.ticker.symbol|accent_slot }}">
-            {{ ui.initials(trade.ticker.symbol) }}
-          </span>
-          <div>
-            <b>{{ trade.ticker.symbol }}</b>
-            {% if trade.ticker.name and trade.ticker.name != trade.ticker.symbol %}
-            <small>{{ trade.ticker.name }}</small>
-            {% endif %}
-          </div>
-        </div>
-        <span class="ledger__date">
-          {{ trade.reported_date|fdate }}
-          <em>
-            {{ t.trade_executed }}:
-            {% if trade.transaction_date %}
-            {{ trade.transaction_date|fdate }}
-            · {{ days_text(t, 'trade_lag', trade|disclosure_lag) }}
-            {% else %}
-            <span title="{{ t.trade_date_missing_hint }}">{{ t.trade_date_missing }}</span>
-            {% endif %}
-          </em>
-          {% set flag = trade|lag_flag %}
-          {% if flag %}
-          <b class="lag-flag lag-flag--{{ flag }}" title="{{ t['lag_' ~ flag ~ '_hint'] }}">⚠ {{ t['lag_' ~ flag] }}</b>
-          {% endif %}
-        </span>
-        <span class="ledger__amount">{{ ui.trade_amount(trade, t) }}</span>
-      </div>
-      {% endfor %}
+    <div class="table-wrap">
+      <table class="trade-table">
+        <thead>
+          <tr>
+            <th scope="col">{{ t.history_date }}</th>
+            <th scope="col">{{ t.trade_executed }}</th>
+            <th scope="col">{{ t.history_security }}</th>
+            <th scope="col">{{ t.history_type }}</th>
+            <th scope="col" class="num-col">{{ t.history_amount }}</th>
+            <th scope="col" class="num-col">{{ t.col_lag }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for trade in trades %}
+          <tr>
+            <td class="num">{{ trade.reported_date|fdate }}</td>
+            <td class="num">
+              {% if trade.transaction_date %}{{ trade.transaction_date|fdate }}
+              {% else %}<em class="muted" title="{{ t.trade_date_missing_hint }}">{{ t.trade_date_missing }}</em>{% endif %}
+            </td>
+            <td>
+              <b>{{ trade.ticker.symbol }}</b>
+              {% if trade.ticker.name and trade.ticker.name != trade.ticker.symbol %}<small>{{ trade.ticker.name }}</small>{% endif %}
+            </td>
+            <td>{{ ui.side_tag(trade.trade_type, t) }}</td>
+            <td class="num-col num"><b>{{ ui.trade_amount(trade, t) }}</b></td>
+            <td class="num-col">
+              {% if trade.transaction_date %}
+              <span class="lag{% if trade|is_late %} lag--late{% endif %}">{{ days_text(t, 'trade_lag', trade|disclosure_lag) }}</span>
+              {% set flag = trade|lag_flag %}
+              {% if flag %}
+              <span class="flag flag--{{ flag }}" title="{{ t['lag_' ~ flag ~ '_hint'] }}">{{ t['lag_' ~ flag] }}</span>
+              {% endif %}
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
     </div>
-
     {{ ui.pager(trade_pages, t, t.history_range) }}
     {% else %}
     <p class="empty-state">{{ t.history_empty }}</p>

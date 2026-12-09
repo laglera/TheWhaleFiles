@@ -4,6 +4,7 @@ import hashlib
 import json
 import logging
 import os
+import re
 import threading
 from contextlib import asynccontextmanager
 from functools import lru_cache
@@ -19,7 +20,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from jinja2 import pass_context
-from sqlalchemy import case, func, or_, select
+from sqlalchemy import and_, case, func, or_, select
 from sqlalchemy.orm import Session, joinedload
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
@@ -238,6 +239,28 @@ def disclosure_lag(trade: Trade) -> Optional[int]:
     return (trade.reported_date - trade.transaction_date).days
 
 
+def lag_days_sql(db: Session):
+    """Días entre operar y publicar, en SQL. SQLite guarda las fechas como
+    texto y no sabe restarlas; Postgres devuelve el entero directamente."""
+    if db.get_bind().dialect.name == "sqlite":
+        return func.julianday(Trade.reported_date) - func.julianday(Trade.transaction_date)
+    return Trade.reported_date - Trade.transaction_date
+
+
+def company_name(ticker: Any) -> str:
+    """"PEPSICO INC" → "Pepsico": el nombre del emisor sin gritar ni sufijos.
+    Vacío si la fuente sólo trae el símbolo."""
+    from app.insiders import organisation_name
+
+    name = (getattr(ticker, "name", "") or "").strip()
+    if not name or name == getattr(ticker, "symbol", None):
+        return ""
+    # EDGAR añade el estado de registro: "VERTEX PHARMACEUTICALS INC / MA",
+    # "TJX COMPANIES INC /DE/".
+    name = re.sub(r"\s*/\s*[A-Za-z]{2}\s*/?$", "", name)
+    return organisation_name(name)
+
+
 def lag_flag(trade: Trade) -> Optional[str]:
     """"suspect" si pasó más de un año, "late" si incumple la STOCK Act.
 
@@ -410,6 +433,8 @@ templates.env.filters["bracket_label"] = bracket_label
 templates.env.filters["accent_slot"] = accent_slot
 templates.env.filters["disclosure_lag"] = disclosure_lag
 templates.env.filters["lag_flag"] = lag_flag
+templates.env.filters["company_name"] = company_name
+templates.env.filters["is_late"] = is_late
 
 
 def days_text(t: dict[str, Any], key: str, days: Optional[int]) -> str:
@@ -562,6 +587,22 @@ PARTY_PLACEHOLDERS = {"Unknown", "Business", ""}
 # maquetación: multiplica lo que hay que agregar en la base.
 DIGEST_PAGE_SIZE = 24
 
+# Filas de la tabla de operaciones recientes y sus cribas.
+RECENT_TRADES = 15
+TRADE_TABLE_FILTERS = ("buy", "sell", "late", "big")
+
+
+def ops_url(request: Request, value: str) -> str:
+    """Enlace a una criba de la tabla de operaciones, con el resto de filtros."""
+    raw_query = request.scope.get("query_string", b"") or b""
+    if isinstance(raw_query, bytes):
+        raw_query = raw_query.decode("utf-8", "ignore")
+    params = [(key, item) for key, item in parse_qsl(raw_query) if key not in {"ops", "page"}]
+    if value:
+        params.append(("ops", value))
+    return ("/?" + urlencode(params) if params else "/") + "#operaciones"
+
+
 # Operaciones que caben en el panel del hero sin que crezca más que el titular.
 HERO_FEED_SIZE = 5
 # Cuántas operaciones recientes se repasan para encontrar cinco personas
@@ -693,6 +734,7 @@ def home(
     category: Optional[str] = None,
     lang: Optional[str] = None,
     page: int = 1,
+    ops: Optional[str] = None,
 ) -> Any:
     search_value = q.strip().lower() if q else ""
     # Los directivos no tienen partido: en su pestaña el filtro se ignora en
@@ -714,8 +756,25 @@ def home(
     if search_value:
         trade_query = trade_query.where(search_condition(search_value))
 
+    # La tabla de operaciones recientes se puede cribar sin perder la
+    # selección de arriba: compras, ventas, fuera de plazo o más de $1M.
+    ops = ops if ops in TRADE_TABLE_FILTERS else None
+    lag = lag_days_sql(db)
+    recent_query = trade_query
+    if ops == "buy":
+        recent_query = recent_query.where(_LOWER_TYPE.in_(BUY_TYPES))
+    elif ops == "sell":
+        recent_query = recent_query.where(or_(_LOWER_TYPE.in_(SELL_TYPES), _LOWER_TYPE.like("sale%")))
+    elif ops == "late":
+        recent_query = recent_query.where(
+            Politician.category == "congress",
+            Trade.transaction_date.is_not(None),
+            lag > LEGAL_DEADLINE_DAYS,
+        )
+    elif ops == "big":
+        recent_query = recent_query.where(OPEN_MARKET, Trade.amount >= 1_000_000)
     recent_trades = db.scalars(
-        trade_query.order_by(Trade.reported_date.desc(), Trade.id.desc()).limit(12)
+        recent_query.order_by(Trade.reported_date.desc(), Trade.id.desc()).limit(RECENT_TRADES)
     ).all()
 
     # El panel del hero enseña una compra o venta por persona. Un mismo filing
@@ -756,7 +815,23 @@ def home(
         .join(scoped_ids, scoped_ids.c.id == Trade.id)
     )
     total_trades, total_amount, total_politicians = db.execute(totals_query).one()
-    last_reported = recent_trades[0].reported_date if recent_trades else None
+    last_reported = db.scalar(
+        select(func.max(Trade.reported_date)).select_from(Trade).join(scoped_ids, scoped_ids.c.id == Trade.id)
+    )
+
+    # Qué parte de lo que declara el Congreso llega fuera del plazo de la
+    # STOCK Act: con las fechas oficiales, casi una de cada cinco.
+    dated_congress = and_(Politician.category == "congress", Trade.transaction_date.is_not(None))
+    late_count, dated_count = db.execute(
+        select(
+            func.coalesce(func.sum(case((and_(dated_congress, lag > LEGAL_DEADLINE_DAYS), 1), else_=0)), 0),
+            func.coalesce(func.sum(case((dated_congress, 1), else_=0)), 0),
+        )
+        .select_from(Trade)
+        .join(scoped_ids, scoped_ids.c.id == Trade.id)
+        .join(Politician, Politician.id == Trade.politician_id)
+    ).one()
+    late_share = late_count / dated_count * 100 if dated_count else None
 
     side_rows = db.execute(
         select(Trade.trade_type, func.count(Trade.id))
@@ -840,6 +915,9 @@ def home(
             "politicians": visible_politicians,
             "people_pages": people_pages,
             "recent_trades": recent_trades,
+            "active_ops": ops or "",
+            "ops_url": lambda value: ops_url(request, value),
+            "late_share": late_share,
             "hero_trades": hero_trades,
             "total_trades": total_trades,
             "total_amount": float(total_amount),
@@ -1236,6 +1314,8 @@ def get_politician_detail(
 DORMANT_AFTER_DAYS = 365
 # Operaciones por página en el historial de una ficha.
 HISTORY_PAGE_SIZE = 60
+# Años que enseña el gráfico de actividad de una ficha.
+ACTIVITY_YEARS = 15
 
 
 @app.get("/politicians/{politician_id}", response_class=HTMLResponse)
@@ -1284,6 +1364,33 @@ def politician_detail_page(
     # Ordenado por capital, no por número de operaciones: en una ficha con
     # una operación por valor, contar operaciones no distingue nada.
     top_tickers = sorted(ticker_volume.values(), key=lambda item: item["volume"], reverse=True)[:5]
+    for entry in top_tickers:
+        entry["share"] = entry["volume"] / total_amount * 100 if total_amount else 0.0
+    other_tickers = max(len(ticker_volume) - len(top_tickers), 0)
+
+    # Compras y ventas por año de publicación, para ver cuándo opera.
+    by_year: dict[int, dict[str, int]] = {}
+    for trade in ordered_trades:
+        side = trade_side(trade.trade_type)
+        if side == "other":
+            continue
+        by_year.setdefault(trade.reported_date.year, {"buy": 0, "sell": 0})[side] += 1
+    year_activity = []
+    if by_year:
+        last = max(by_year)
+        first = max(min(by_year), last - ACTIVITY_YEARS + 1)
+        peak = max(counts["buy"] + counts["sell"] for counts in by_year.values())
+        for year in range(first, last + 1):
+            counts = by_year.get(year, {"buy": 0, "sell": 0})
+            year_activity.append(
+                {
+                    "year": year,
+                    "buy": counts["buy"],
+                    "sell": counts["sell"],
+                    "buy_pct": counts["buy"] / peak * 100,
+                    "sell_pct": counts["sell"] / peak * 100,
+                }
+            )
 
     # Los tramos del Congreso se suman por su punto medio; al lado va la
     # horquilla de verdad, la suma de sus límites.
@@ -1353,6 +1460,8 @@ def politician_detail_page(
             "side_counts": side_counts,
             "side_volume": side_volume,
             "top_tickers": top_tickers,
+            "other_tickers": other_tickers,
+            "year_activity": year_activity,
             "bio": bio,
             "bio_is_fallback": bio_is_fallback,
             "bio_headline": headline,
@@ -1397,6 +1506,14 @@ def load_sample_filing(request: Request) -> dict[str, Any]:
 def legal_page(request: Request, lang: Optional[str] = None) -> Any:
     """Aviso legal, términos de uso y privacidad, en una sola página."""
     return render(request, "legal.html", {}, resolve_lang(request, lang))
+
+
+@app.get("/favicon.ico", include_in_schema=False)
+def favicon() -> Any:
+    """Los navegadores lo piden en la raíz aunque la página diga otra cosa."""
+    from fastapi.responses import FileResponse
+
+    return FileResponse(STATIC_DIR / "brand" / "favicon.ico", media_type="image/x-icon")
 
 
 @app.get("/health")

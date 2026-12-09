@@ -2,117 +2,200 @@
 {% import "_macros.html" as ui %}
 
 {% block body %}
-<div class="brand-canvas">
-  <div class="canvas-decor" aria-hidden="true">
-    <span class="orb orb--1"></span>
-    <span class="orb orb--2"></span>
-    <span class="orb orb--3"></span>
+{# El buscador es la puerta principal: casi todo el que llega busca a alguien
+   en concreto (una persona, una empresa o un valor). Al lado, lo último que
+   se ha declarado, para que la promesa se vea cumplida sin bajar. #}
+<section class="hero">
+  <div class="container hero__grid">
+    <div class="hero__copy">
+      <p class="kicker">{{ t.hero_badge }}</p>
+      <h1 class="hero__title">{{ t.hero_title }}</h1>
+      <p class="hero__lede">{{ t.hero_lede }}</p>
+
+      <form class="hero-search" method="get" action="/#perfiles" role="search">
+        <input type="hidden" name="lang" value="{{ lang }}" />
+        <label class="sr-only" for="q-hero">{{ t.search_label }}</label>
+        <input id="q-hero" type="search" name="q" value="{{ active_query }}" placeholder="{{ t.search_hero_ph }}" />
+        <button type="submit" class="btn btn--primary btn--lg">{{ t.search_submit }}</button>
+      </form>
+
+      <div class="chips" aria-label="{{ t.shortcuts_label }}">
+        <a class="chip" href="{{ ops_url('buy') }}">{{ t.shortcut_buys }}</a>
+        <a class="chip" href="{{ ops_url('late') }}">{{ t.shortcut_late }}</a>
+        <a class="chip" href="{{ ops_url('big') }}">{{ t.shortcut_big }}</a>
+        <a class="chip" href="{{ scope_url('business') }}">{{ t.shortcut_business }}</a>
+      </div>
+    </div>
+
+    <aside class="feed-card" aria-labelledby="feed-title">
+      <div class="feed-card__head">
+        <h2 id="feed-title">{{ t.hero_feed_title }}</h2>
+        {% if last_reported %}
+        <span class="num">{{ t.facts_last }} {{ last_reported|fdate }}</span>
+        {% endif %}
+      </div>
+      <ul class="feed">
+        {% for trade in hero_trades %}
+        <li>
+          <a class="feed__row" href="/politicians/{{ trade.politician.id }}?lang={{ lang }}">
+            {{ ui.side_tag(trade.trade_type, t) }}
+            <span class="feed__ident">
+              <b>{{ trade.ticker.symbol }}{% set company = trade.ticker|company_name %}{% if company %} <span>· {{ company }}</span>{% endif %}</b>
+              <small>{{ trade.politician.name }} · {{ t.labels.get(trade.politician.chamber, trade.politician.chamber) }}{% if trade.politician.state %} · {{ trade.politician.state }}{% endif %}</small>
+            </span>
+            <span class="feed__figures">
+              <b class="num">{{ ui.trade_amount(trade, t) }}</b>
+              {{ ui.lag_note(trade, t) }}
+            </span>
+          </a>
+        </li>
+        {% else %}
+        <li class="feed__empty">{{ t.hero_feed_empty }}</li>
+        {% endfor %}
+      </ul>
+      {% if total_trades %}
+      <a class="link-arrow" href="#operaciones">{{ t.hero_feed_all }} <span aria-hidden="true">&rarr;</span></a>
+      {% endif %}
+    </aside>
   </div>
+</section>
 
-  {# El hero dejó de ser un cartel con el nombre en grande: el nombre ya está
-     en la barra, y lo que hay que entender al entrar es qué se mira aquí. El
-     titular lleva el mensaje y al lado va el producto en vivo — las últimas
-     operaciones declaradas — para que la promesa se vea cumplida sin scroll. #}
-  <header class="hero">
-    <div class="hero__inner">
-      <div class="hero__copy">
-        <span class="hero__badge">
-          <i aria-hidden="true"></i>
-          {{ t.hero_badge }}
-        </span>
+{# Cada cifra en su bloque: al envolverse la línea, el número y su
+   etiqueta no acaban en renglones distintos. #}
+<section class="facts" aria-label="{{ t.facts_label }}">
+  <div class="container facts__grid">
+    <div class="fact">
+      <b class="num">{{ '{:,.0f}'.format(total_politicians) }}</b>
+      <span>{{ t.facts_people_long }}</span>
+    </div>
+    <div class="fact">
+      <b class="num">{{ '{:,.0f}'.format(total_trades) }}</b>
+      <span>{{ t.facts_trades_long }}</span>
+    </div>
+    <div class="fact">
+      <b class="num">{{ ui.money(total_amount) }}</b>
+      <span>{{ t.facts_capital_long }}</span>
+    </div>
+    {% if late_share is not none %}
+    <div class="fact fact--warn">
+      <b class="num">{{ '{:.1f}'.format(late_share) }}%</b>
+      <span>{{ t.facts_late }}</span>
+    </div>
+    {% endif %}
+  </div>
+</section>
 
-        <h1 class="hero__title">
-          {{ t.hero_claim_1 }}
-          <span>{{ t.hero_claim_2 }}</span>
-        </h1>
-
-        <p class="hero__lede">{{ t.hero_lede }}</p>
-
-        <div class="hero__actions">
-          <a class="btn btn--primary" href="#perfiles">{{ t.hero_cta }}</a>
-          <a class="btn btn--glass" href="#operaciones">{{ t.hero_cta_alt }}</a>
+<section class="section" id="operaciones">
+  <div class="container split-layout">
+    <div class="split-layout__main">
+      <div class="section-head">
+        <div>
+          <h2>{{ t.trades_title }}</h2>
+          <p>{{ t.trades_sub }}</p>
         </div>
-
-        <p class="hero__sources">{{ t.hero_sources }}</p>
+        <a class="link-strong" href="/api/trades.csv">{{ t.footer_trades_csv }}</a>
       </div>
 
-      <aside class="hero__panel" aria-label="{{ t.hero_feed_title }}">
-        <div class="hero__panel-head">
-          <span class="hero__panel-title">{{ t.hero_feed_title }}</span>
-          {% if last_reported %}
-          <span class="hero__panel-date">{{ last_reported|fdate }}</span>
-          {% endif %}
-        </div>
+      <nav class="chips" aria-label="{{ t.trades_filter_label }}">
+        {% for value, label in [('', t.ops_all), ('buy', t.side_buys), ('sell', t.side_sells), ('late', t.ops_late), ('big', t.shortcut_big)] %}
+        <a class="chip{% if active_ops == value %} chip--on{% endif %}" href="{{ ops_url(value) }}"{% if active_ops == value %} aria-current="true"{% endif %}>{{ label }}</a>
+        {% endfor %}
+      </nav>
 
-        <ul class="hero-feed">
-          {% for trade in hero_trades %}
-          {% set side = trade.trade_type|trade_side %}
-          <li class="hero-feed__row">
-            {# El color dice si es compra o venta; para quien no lo ve, lo dice
-               el título y un texto que sólo se lee en voz alta. #}
-            <span class="hero-feed__side hero-feed__side--{{ side }}" title="{{ t['side_' ~ side] }}" aria-hidden="true"></span>
-            <span class="hero-feed__ident">
-              <b><span class="sr-only">{{ t['side_' ~ side] }}: </span>{{ trade.ticker.symbol }}</b>
-              <small>{{ trade.politician.name }}</small>
-            </span>
-            <span class="hero-feed__amount">
-              <b>{{ ui.trade_amount(trade, t) }}</b>
-              <small><span class="sr-only">{{ t.hero_feed_published }} </span>{{ trade.reported_date|fdate('short') }}</small>
-            </span>
+      {% if recent_trades %}
+      <div class="table-wrap">
+        <table class="trade-table">
+          <thead>
+            <tr>
+              <th scope="col">{{ t.trade_filed }}</th>
+              <th scope="col">{{ t.col_person }}</th>
+              <th scope="col">{{ t.history_security }}</th>
+              <th scope="col">{{ t.history_type }}</th>
+              <th scope="col" class="num-col">{{ t.trade_amount }}</th>
+              <th scope="col" class="num-col">{{ t.col_lag }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for trade in recent_trades %}
+            <tr>
+              <td class="num">{{ trade.reported_date|fdate }}</td>
+              <td>
+                <a class="cell-title" href="/politicians/{{ trade.politician.id }}?lang={{ lang }}">{{ trade.politician.name }}</a>
+                <small>{{ t.labels.get(trade.politician.chamber, trade.politician.chamber) }}{% if trade.politician.state %} · {{ trade.politician.state }}{% endif %}</small>
+              </td>
+              <td>
+                <b>{{ trade.ticker.symbol }}</b>
+                {% set company = trade.ticker|company_name %}{% if company %}<small>{{ company }}</small>{% endif %}
+              </td>
+              <td>{{ ui.side_tag(trade.trade_type, t) }}</td>
+              <td class="num-col num"><b>{{ ui.trade_amount(trade, t) }}</b></td>
+              <td class="num-col">
+                {% if trade.transaction_date %}
+                {{ ui.lag_note(trade, t) }}
+                {% set flag = trade|lag_flag %}
+                {% if flag == 'suspect' %}<span class="flag flag--suspect" title="{{ t.lag_suspect_hint }}">{{ t.lag_suspect }}</span>{% endif %}
+                {% else %}
+                <em class="muted" title="{{ t.trade_date_missing_hint }}">{{ t.trade_date_missing }}</em>
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <p class="empty-state">{{ t.trades_empty }}</p>
+      {% endif %}
+    </div>
+
+    {% if top_tickers %}
+    <aside class="split-layout__side" id="tendencias" aria-label="{{ t.trends_title }}">
+      <div class="card">
+        <h3 class="card__title">{{ t.trends_top_title }}</h3>
+        <p class="card__sub">{{ t.trends_top_sub.format(n=top_tickers|length) }}</p>
+        {% set max_ops = top_tickers|map(attribute='operations')|max %}
+        <ul class="bars">
+          {% for item in top_tickers %}
+          <li class="bar-row">
+            <b>{{ item.symbol }}</b>
+            <span class="bar-track"><span class="bar-fill" style="width: {{ (item.operations / max_ops * 100)|round(1) if max_ops else 0 }}%"></span></span>
+            <span class="num">{{ '{:,.0f}'.format(item.operations) }} {{ t.ops_short }}</span>
           </li>
-          {% else %}
-          <li class="hero-feed__empty">{{ t.hero_feed_empty }}</li>
           {% endfor %}
         </ul>
+      </div>
 
-        {# El pie es una salida a la lista de abajo. Antes prometía "ver las
-           24.861 operaciones" y llevaba a una sección con doce. #}
-        {% if total_trades %}
-        <a class="hero__panel-foot" href="#operaciones">
-          {{ t.hero_feed_all }}
-          <span aria-hidden="true">&rarr;</span>
-        </a>
-        {% endif %}
-      </aside>
-    </div>
-  </header>
-</div>
+      <div class="card">
+        <h3 class="card__title">{{ t.trends_split_title }}</h3>
+        <p class="card__sub">{{ t.trends_split_sub }}</p>
+        {{ ui.split_chart(side_counts, t) }}
+      </div>
 
-<section class="band band--light" id="perfiles">
-  <div class="inner">
-    <div class="band-head">
+      <div class="card card--tint">
+        <h3 class="card__title">{{ t.alerts_title }}</h3>
+        <p class="card__sub">{{ t.alerts_body }}</p>
+        <a class="link-strong" href="/feed.xml">{{ t.footer_feed }}</a>
+      </div>
+    </aside>
+    {% endif %}
+  </div>
+</section>
+
+<section class="section section--soft" id="perfiles">
+  <div class="container">
+    <div class="section-head">
       <div>
         <h2>{{ t.digest_title }}</h2>
         <p>{{ t.digest_sub }}</p>
-        {# Cada dato va en su propio bloque: al envolverse la línea, "24.861" y
-           "operaciones" no pueden acabar en renglones distintos. #}
-        <p class="band-facts">
-          <span><b>{{ '{:,.0f}'.format(total_politicians) }}</b> {{ t.facts_people }}</span>
-          <span><b>{{ '{:,.0f}'.format(total_trades) }}</b> {{ t.facts_trades }}</span>
-          <span><b>{{ ui.money(total_amount) }}</b> {{ t.facts_capital }}</span>
-          {% if last_reported %}
-          <span>{{ t.facts_last }} <b>{{ last_reported|fdate }}</b></span>
-          {% endif %}
-        </p>
       </div>
+      {# Son enlaces que recargan la página, no pestañas: con role="tab" un
+         lector de pantalla prometía las flechas del teclado y no respondían. #}
+      <nav class="segmented" aria-label="{{ t.filter_category }}">
+        {% for value, label in [('', t.cat_all), ('congress', t.cat_congress), ('business', t.cat_business)] %}
+        <a class="segmented__item{% if active_category == value %} segmented__item--on{% endif %}" href="{{ scope_url(value) }}"{% if active_category == value %} aria-current="page"{% endif %}>{{ label }}</a>
+        {% endfor %}
+      </nav>
     </div>
-
-    {# El filtro de perfil va en pestañas, no escondido en un desplegable: el
-       capital de un directivo y el de un congresista se declaran en escalas
-       distintas, y separarlos es lo primero que hace falta para comparar. #}
-    {# Son enlaces que recargan la página, no pestañas: con role="tab" un
-       lector de pantalla prometía las flechas del teclado y no respondían. #}
-    <nav class="scope-tabs" aria-label="{{ t.filter_category }}">
-      {% for value, label in [('', t.cat_all), ('congress', t.cat_congress), ('business', t.cat_business)] %}
-      <a
-        class="scope-tab {% if active_category == value %}scope-tab--on{% endif %}"
-        href="{{ scope_url(value) }}"
-        {% if active_category == value %}aria-current="page"{% endif %}
-      >
-        {{ label }}
-      </a>
-      {% endfor %}
-    </nav>
 
     {# El ancla devuelve a la lista al filtrar: sin ella la página volvía
        arriba y había que bajar otra vez hasta donde se estaba. #}
@@ -123,213 +206,94 @@
         <span>{{ t.filter_search }}</span>
         <input type="text" name="q" value="{{ active_query }}" placeholder="{{ t.filter_search_ph }}" />
       </label>
-
       <label class="field">
         <span>{{ t.filter_chamber }}</span>
         <select name="chamber">
           <option value="">{{ t.filter_all_f }}</option>
           {% for chamber_name in chambers %}
-          <option value="{{ chamber_name }}" {% if chamber_name == active_chamber %}selected{% endif %}>
-            {{ t.labels.get(chamber_name, chamber_name) }}
-          </option>
+          <option value="{{ chamber_name }}" {% if chamber_name == active_chamber %}selected{% endif %}>{{ t.labels.get(chamber_name, chamber_name) }}</option>
           {% endfor %}
         </select>
       </label>
-
       {% if parties and active_category != 'business' %}
       <label class="field">
         <span>{{ t.filter_party }}</span>
         <select name="party">
           <option value="">{{ t.filter_all_m }}</option>
           {% for party_name in parties %}
-          <option value="{{ party_name }}" {% if party_name == active_party %}selected{% endif %}>
-            {{ t.labels.get(party_name, party_name) }}
-          </option>
+          <option value="{{ party_name }}" {% if party_name == active_party %}selected{% endif %}>{{ t.labels.get(party_name, party_name) }}</option>
           {% endfor %}
         </select>
       </label>
       {% endif %}
-
-      <button type="submit" class="btn btn--cobalt">{{ t.filter_submit }}</button>
+      <button type="submit" class="btn btn--dark">{{ t.filter_submit }}</button>
       {% if has_filters %}
-      <a class="btn btn--soft" href="/?lang={{ lang }}">{{ t.filter_clear }}</a>
+      <a class="btn btn--ghost" href="/?lang={{ lang }}#perfiles">{{ t.filter_clear }}</a>
       {% endif %}
     </form>
 
-    <div class="digest-grid">
+    <div class="people-grid">
       {% for person in politicians %}
-      <a class="digest" href="/politicians/{{ person.id }}?lang={{ lang }}">
-        <div class="digest__head">
-          {{ ui.face(person.name, 'avatar--sm') }}
-          <div class="digest__ident">
+      <a class="person-card" href="/politicians/{{ person.id }}?lang={{ lang }}">
+        <div class="person-card__head">
+          {{ ui.face(person.name, 'avatar--md') }}
+          <div class="person-card__ident">
             <h3>{{ person.name }}</h3>
             <small>
-              <i class="dot dot--{{ person.category }}"></i>
               {{ t.labels.get(person.chamber, person.chamber) }}{% if person.state %} · {{ person.state }}{% endif %}
-              {%- if person.category == 'congress' and person.party and person.party != 'Unknown' %}
-              · {{ t.labels.get(person.party, person.party) }}
-              {%- endif %}
+              {%- if person.category == 'congress' and person.party and person.party != 'Unknown' %} · {{ t.labels.get(person.party, person.party) }}{% endif %}
             </small>
           </div>
-          <span class="digest__rank">{{ people_pages.start + loop.index }}</span>
+          <span class="person-card__rank num">#{{ people_pages.start + loop.index }}</span>
         </div>
 
-        <div class="digest__figures">
-          <div>
-            <span>{{ t.digest_capital }}</span>
-            <strong>{{ ui.money(person.volume) }}</strong>
-          </div>
-          <div>
-            <span>{{ t.digest_ops }}</span>
-            <strong>{{ '{:,.0f}'.format(person.operations) }}</strong>
-          </div>
-          <div title="{{ t.digest_bias_hint }}">
-            <span>{{ t.digest_bias }}</span>
-            {% if person.buy_share is none %}
-            <strong class="digest__bias digest__bias--none">—</strong>
-            {% elif person.buy_share >= 50 %}
-            <strong class="digest__bias digest__bias--buy">{{ person.buy_share }}% {{ t.digest_buying }}</strong>
-            {% else %}
-            <strong class="digest__bias digest__bias--sell">{{ 100 - person.buy_share }}% {{ t.digest_selling }}</strong>
+        <div class="person-card__figures">
+          <div><span>{{ t.digest_capital }}</span><b class="num">{{ ui.money(person.volume) }}</b></div>
+          <div><span>{{ t.stat_trades }}</span><b class="num">{{ '{:,.0f}'.format(person.operations) }}</b></div>
+        </div>
+
+        <div class="bias" title="{{ t.digest_bias_hint }}">
+          {% set classified = person.sides.buy + person.sides.sell %}
+          <div class="bias__bar" aria-hidden="true">
+            {% if classified %}
+            <span class="bias__buy" style="width: {{ (person.sides.buy / classified * 100)|round(1) }}%"></span>
+            <span class="bias__sell"></span>
             {% endif %}
           </div>
+          <span class="num">
+            {%- if person.buy_share is none -%}{{ t.digest_bias }}: —
+            {%- elif person.buy_share >= 50 -%}{{ person.buy_share }}% {{ t.digest_buying }}
+            {%- else -%}{{ 100 - person.buy_share }}% {{ t.digest_selling }}
+            {%- endif %} · {{ t.bias_counts.format(buy='{:,.0f}'.format(person.sides.buy), sell='{:,.0f}'.format(person.sides.sell)) }}
+          </span>
         </div>
 
         {% if person.positions %}
-        <div class="digest__positions">
-          <span class="digest__label">{{ t.digest_positions }}</span>
-          <ul>
-            {% for position in person.positions %}
-            <li>
-              <span class="digest__symbol">{{ position.symbol }}</span>
-              <span class="bar-track">
-                <span class="bar-fill bar-fill--{{ loop.index }}" style="width: {{ position.share|round(1) }}%"></span>
-              </span>
-              {# Un valor con el 0,3% del volumen no es un 0%: lo que hay es poco. #}
-              <span class="digest__share">
-                {%- if 0 < position.share < 1 -%}&lt;1%{%- else -%}{{ position.share|round(0)|int }}%{%- endif -%}
-              </span>
-            </li>
-            {% endfor %}
-          </ul>
-          {% if person.other_positions %}
-          <p class="digest__rest">{{ t.digest_more_positions.format(n=person.other_positions) }}</p>
-          {% endif %}
-        </div>
+        <ul class="positions" aria-label="{{ t.digest_positions }}">
+          {% for position in person.positions[:3] %}
+          <li>
+            <b>{{ position.symbol }}</b>
+            {# Un valor con el 0,3% del volumen no es un 0%: lo que hay es poco. #}
+            <span class="num">{%- if 0 < position.share < 1 -%}&lt;1%{%- else -%}{{ position.share|round(0)|int }}%{%- endif -%}</span>
+          </li>
+          {% endfor %}
+        </ul>
         {% endif %}
 
         {% if person.last_trade %}
-        <div class="digest__last">
-          <span>{{ t.digest_last }}</span>
-          {{ ui.side_tag(person.last_trade.trade_type, t) }}
+        <p class="person-card__last">
+          {{ t.digest_last }}: {{ ui.side_tag(person.last_trade.trade_type, t) }}
           <b>{{ person.last_trade.symbol }}</b>
-          <em title="{{ t.trade_filed }}">{{ person.last_trade.date|fdate }}</em>
-        </div>
+          <span class="num" title="{{ t.trade_filed }}">{{ person.last_trade.date|fdate }}</span>
+        </p>
         {% endif %}
       </a>
       {% else %}
-      <p class="empty-state empty-state--wide">{{ t.people_empty }}</p>
+      <p class="empty-state">{{ t.people_empty }}</p>
       {% endfor %}
     </div>
 
     {{ ui.pager(people_pages, t, t.people_range) }}
-  </div>
-</section>
-
-{% if top_tickers %}
-<section class="band band--soft" id="tendencias">
-  <div class="inner">
-    <div class="band-head">
-      <div>
-        <h2>{{ t.trends_title }}</h2>
-        <p>{{ t.trends_sub }}</p>
-      </div>
-    </div>
-
-    <div class="viz-grid">
-      <div class="card">
-        <h3 class="card__title">{{ t.trends_top_title }}</h3>
-        <p class="card__sub">{{ t.trends_top_sub.format(n=top_tickers|length) }}</p>
-        {% set max_ops = top_tickers|map(attribute='operations')|max %}
-        <div class="bars">
-          {% for item in top_tickers %}
-          {% set ratio = item.operations / max_ops if max_ops else 0 %}
-          {% set step = 7 - [[(ratio * 6)|round(0, 'ceil')|int, 1]|max, 6]|min %}
-          <div class="bar-row">
-            <span class="bar-row__label">{{ item.symbol }}</span>
-            <span class="bar-track">
-              <span
-                class="bar-fill bar-fill--{{ step }}"
-                style="width: {{ (ratio * 100)|round(1) }}%"
-              ></span>
-            </span>
-            <span class="bar-row__value">
-              {{ '{:,.0f}'.format(item.operations) }} {{ t.ops_short }} · {{ ui.money(item.volume) }}
-            </span>
-          </div>
-          {% endfor %}
-        </div>
-      </div>
-
-      <div class="card">
-        <h3 class="card__title">{{ t.trends_split_title }}</h3>
-        <p class="card__sub">{{ t.trends_split_sub }}</p>
-        {{ ui.split_chart(side_counts, t) }}
-      </div>
-    </div>
-  </div>
-</section>
-{% endif %}
-
-<section class="band band--light" id="operaciones">
-  <div class="inner">
-    <div class="band-head">
-      <div>
-        <h2>{{ t.trades_title }}</h2>
-        <p>{{ t.trades_sub }}</p>
-      </div>
-    </div>
-
-    <div class="trade-grid">
-      {% for trade in recent_trades %}
-      <a class="trade-card" href="/politicians/{{ trade.politician.id }}?lang={{ lang }}">
-        <div class="trade-card__top">
-          {{ ui.side_tag(trade.trade_type, t) }}
-          <span class="trade-card__date" title="{{ t.trade_filed_hint }}">
-            {{ t.trade_filed }} {{ trade.reported_date|fdate }}
-          </span>
-        </div>
-        <div class="trade-card__ident">
-          <span class="avatar" data-slot="{{ trade.ticker.symbol|accent_slot }}">
-            {{ ui.initials(trade.ticker.symbol) }}
-          </span>
-          <div>
-            <h3>{{ trade.ticker.symbol }}</h3>
-            <small>{{ trade.politician.name }} · {{ t.labels.get(trade.politician.chamber, trade.politician.chamber) }}</small>
-          </div>
-        </div>
-        <div class="trade-card__foot">
-          <div>
-            <span>{{ t.trade_amount }}</span>
-            <strong>{{ ui.trade_amount(trade, t) }}</strong>
-          </div>
-          <span class="tag tag--plain">{{ trade.politician.state }}</span>
-        </div>
-        {# La fecha en que se operó es un dato aparte del de publicación, y hay
-           filings que no la traen o la traen mal: en ese caso se dice. #}
-        <p class="trade-card__traded">
-          {{ t.trade_executed }}:
-          {% if trade.transaction_date %}
-          {{ trade.transaction_date|fdate }}
-          {% else %}
-          <em>{{ t.trade_date_missing }}</em>
-          {% endif %}
-        </p>
-      </a>
-      {% else %}
-      <p class="empty-state empty-state--wide">{{ t.trades_empty }}</p>
-      {% endfor %}
-    </div>
   </div>
 </section>
 {% endblock %}
