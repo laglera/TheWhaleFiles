@@ -12,6 +12,49 @@ LANGS = ("es", "en")
 TRANSLATIONS: dict[str, dict[str, Any]] = {
     "es": {
         "lang_switch": "English",
+        # Rediseño: cabecera, portada y ficha.
+        "skip_to_content": "Saltar al contenido",
+        "nav_home": "inicio",
+        "nav_label": "Principal",
+        "nav_method": "Cómo leer los datos",
+        "search_short_ph": "Persona, empresa o ticker",
+        "hero_title": "Lo que declaran quienes legislan y dirigen las empresas.",
+        "search_label": "Buscar una persona, empresa o ticker",
+        "search_hero_ph": "Busca a Pelosi, Tesla o NVDA",
+        "search_submit": "Buscar",
+        "shortcuts_label": "Atajos",
+        "shortcut_buys": "Compras recientes",
+        "shortcut_late": "Declaradas fuera de plazo",
+        "shortcut_big": "Más de $1M",
+        "shortcut_business": "Directivos de empresa",
+        "facts_label": "Cifras",
+        "facts_people_long": "personas con operaciones declaradas",
+        "facts_trades_long": "operaciones declaradas",
+        "facts_capital_long": "en compras y ventas",
+        "facts_late": "del Congreso, declaradas fuera del plazo de 45 días",
+        "trades_filter_label": "Filtrar operaciones",
+        "ops_all": "Todas",
+        "ops_late": "Fuera de plazo",
+        "col_person": "Persona",
+        "col_lag": "Retraso",
+        "alerts_title": "Avisos de nuevas operaciones",
+        "alerts_body": (
+            "Sigue a una persona o un valor con el feed Atom, en tu lector o en un "
+            "servicio que lo convierta en correos."
+        ),
+        "bias_counts": "{buy} compras / {sell} ventas",
+        "lag_short": "{days} d después",
+        "breadcrumb_label": "Ruta",
+        "profile_follow": "Feed de sus operaciones",
+        "profile_csv": "Descargar CSV",
+        "profile_sections": "Secciones de la ficha",
+        "stat_lag_title": "Tarda en declarar",
+        "days_value": "{days} días",
+        "activity_title": "Actividad por año",
+        "activity_sub": "Compras y ventas por año de publicación",
+        "activity_aria": "Compras y ventas declaradas por año, de {first} a {last}",
+        "concentration_sub": "Compras más ventas por valor, sobre {total}",
+        "perf_more": "Más métricas",
         "theme_dark": "Modo noche",
         "theme_light": "Modo día",
         # Navegación
@@ -27,9 +70,9 @@ TRANSLATIONS: dict[str, dict[str, Any]] = {
         "hero_cta_alt": "Últimas operaciones",
         "hero_badge": "Declaraciones oficiales de la Cámara y la SEC",
         "hero_lede": (
-            "Cada compra y cada venta que un congresista o un alto directivo está "
-            "obligado a declarar, reunida en un mismo sitio y con el nombre de "
-            "quien la firma."
+            "Cada compra y venta que congresistas y altos directivos están obligados "
+            "a declarar, con la fecha oficial en que se publicó y cuánto tardaron en "
+            "hacerlo."
         ),
         "hero_feed_title": "Recién declarado",
         "hero_feed_published": "publicada el",
@@ -87,7 +130,7 @@ TRANSLATIONS: dict[str, dict[str, Any]] = {
         "digest_last": "Última",
         # Operaciones
         "trades_title": "Operaciones recientes",
-        "trades_sub": "Las últimas doce operaciones publicadas dentro de la selección actual.",
+        "trades_sub": "Por fecha oficial de publicación, dentro de la selección actual. En el Congreso, el importe es el tramo declarado.",
         "filter_search": "Buscar",
         "filter_search_ph": "Nombre, empresa, ticker o tipo",
         "filter_category": "Perfil",
@@ -332,6 +375,48 @@ TRANSLATIONS: dict[str, dict[str, Any]] = {
     },
     "en": {
         "lang_switch": "Español",
+        "skip_to_content": "Skip to content",
+        "nav_home": "home",
+        "nav_label": "Main",
+        "nav_method": "How to read the data",
+        "search_short_ph": "Person, company or ticker",
+        "hero_title": "What lawmakers and corporate executives disclose.",
+        "search_label": "Search for a person, company or ticker",
+        "search_hero_ph": "Try Pelosi, Tesla or NVDA",
+        "search_submit": "Search",
+        "shortcuts_label": "Shortcuts",
+        "shortcut_buys": "Recent buys",
+        "shortcut_late": "Disclosed late",
+        "shortcut_big": "Over $1M",
+        "shortcut_business": "Corporate executives",
+        "facts_label": "Figures",
+        "facts_people_long": "people with declared trades",
+        "facts_trades_long": "declared trades",
+        "facts_capital_long": "in buys and sells",
+        "facts_late": "of Congress trades, disclosed past the 45-day deadline",
+        "trades_filter_label": "Filter trades",
+        "ops_all": "All",
+        "ops_late": "Disclosed late",
+        "col_person": "Person",
+        "col_lag": "Delay",
+        "alerts_title": "Alerts for new trades",
+        "alerts_body": (
+            "Follow a person or a security with the Atom feed, in your reader or in a "
+            "service that turns it into emails."
+        ),
+        "bias_counts": "{buy} buys / {sell} sells",
+        "lag_short": "{days} d later",
+        "breadcrumb_label": "Breadcrumb",
+        "profile_follow": "Feed of their trades",
+        "profile_csv": "Download CSV",
+        "profile_sections": "Profile sections",
+        "stat_lag_title": "Time to disclose",
+        "days_value": "{days} days",
+        "activity_title": "Activity by year",
+        "activity_sub": "Buys and sells by year of publication",
+        "activity_aria": "Declared buys and sells by year, {first} to {last}",
+        "concentration_sub": "Buys plus sells per security, out of {total}",
+        "perf_more": "More metrics",
         "theme_dark": "Night mode",
         "theme_light": "Day mode",
         # Navigation
@@ -347,9 +432,9 @@ TRANSLATIONS: dict[str, dict[str, Any]] = {
         "hero_cta_alt": "Latest trades",
         "hero_badge": "Official House and SEC disclosures",
         "hero_lede": (
-            "Every purchase and every sale a member of Congress or a corporate "
-            "officer is required to declare, gathered in one place and signed "
-            "with a name."
+            "Every purchase and sale that members of Congress and corporate executives "
+            "must declare, with the official date it went public and how long they "
+            "took to do it."
         ),
         "hero_feed_title": "Just declared",
         "hero_feed_published": "filed on",
@@ -402,7 +487,7 @@ TRANSLATIONS: dict[str, dict[str, Any]] = {
         "digest_last": "Latest",
         # Trades
         "trades_title": "Recent trades",
-        "trades_sub": "The last twelve trades published within the current selection.",
+        "trades_sub": "By official publication date, within the current selection. For Congress, the amount is the declared bracket.",
         "filter_search": "Search",
         "filter_search_ph": "Name, company, ticker or type",
         "filter_category": "Profile",

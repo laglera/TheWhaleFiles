@@ -4,14 +4,14 @@
 {% block og_title %}{{ t.legal_title }} | TheWhaleFiles{% endblock %}
 
 {% block nav_action %}
-<a class="btn btn--primary btn--sm" href="/?lang={{ lang }}">{{ t.nav_back_index }}</a>
+<a class="btn btn--ghost btn--sm" href="/?lang={{ lang }}">{{ t.nav_back_index }}</a>
 {% endblock %}
 
 {# El texto legal va entero en la plantilla y no en i18n.py: son párrafos
    largos que se leen y se revisan juntos, no cadenas sueltas de interfaz. #}
 {% block body %}
-<section class="band band--light band--tight">
-  <div class="inner">
+<section class="section">
+  <div class="container container--narrow">
     <article class="legal">
       {% if lang == 'en' %}
       <h1>{{ t.legal_title }}</h1>
