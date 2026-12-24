@@ -99,7 +99,7 @@ Postgres externo y la ingesta se lanza desde fuera.
 
 Con el polling apagado en serverless, algo tiene que refrescar la base o el
 sitio envejece solo. De eso se encarga `.github/workflows/data-refresh.yml`,
-que cada seis horas ingiere las operaciones nuevas —del Congreso y de la SEC—
+que una vez al día ingiere las operaciones nuevas —del Congreso y de la SEC—
 y refresca las cotizaciones contra la base de producción. Requiere dos secretos
 en el repositorio de GitHub: `DATABASE_URL` y, si se usa Finnhub,
 `FINNHUB_API_KEY`. El primer paso comprueba la conexión y, si falla, dice qué
@@ -112,7 +112,7 @@ Cada cotización guarda la divisa que da el proveedor. Las posiciones que no
 cotizan en la divisa base (`WEALTH_CURRENCY`, dólares por defecto) se convierten
 al tipo de cambio del día, que se refresca con las cotizaciones; sin tipo de
 cambio quedan fuera del total y la ficha dice por qué. Si la cotización más
-vieja de una ficha supera `PRICE_STALE_HOURS` (24 h), la ficha lo avisa.
+vieja de una ficha supera `PRICE_STALE_HOURS` (48 h), la ficha lo avisa.
 
 Las posiciones declaradas antes de un split se cuentan con los títulos de
 después, y los dividendos repartidos desde la fecha de cada saldo se estiman

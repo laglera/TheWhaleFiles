@@ -35,7 +35,7 @@ logger = logging.getLogger(__name__)
 # que se guardan (uno más, para poder seguir las últimas posiciones abiertas).
 HISTORY_YEARS = int(os.getenv("HISTORY_YEARS", "3"))
 # Valores que se piden a Yahoo por pasada. Con la pausa entre peticiones, unos
-# 300 caben holgados en el refresco de cada seis horas.
+# 300 caben holgados en el refresco diario.
 MAX_SYMBOLS_PER_RUN = int(os.getenv("HISTORY_MAX_SYMBOLS", "300"))
 # Índice con el que se compara todo: el S&P 500 a través de su ETF, que sí
 # reparte dividendos y tiene cierre ajustado como cualquier acción.

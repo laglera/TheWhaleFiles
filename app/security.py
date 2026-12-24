@@ -137,6 +137,35 @@ async def rate_limit_middleware(request: Request, call_next):
     return await call_next(request)
 
 
+# --- Caché en la CDN --------------------------------------------------------
+
+# Los datos cambian una vez al día. La CDN sirve cada página durante seis horas
+# sin despertar la función ni la base; después la renueva en segundo plano, y si
+# la función falla sigue enseñando la última buena hasta una semana.
+CDN_CACHE = "public, max-age=0, s-maxage=21600, stale-while-revalidate=86400, stale-if-error=604800"
+# Con la copia de emergencia, poco rato: así se nota pronto que la base volvió.
+SNAPSHOT_CACHE = "public, max-age=0, s-maxage=600"
+UNCACHED_PATHS = {"/health", "/openapi.json"} | ADMIN_PATHS
+
+
+async def cache_headers_middleware(request: Request, call_next):
+    from app.database import using_snapshot
+
+    response = await call_next(request)
+    path = request.url.path
+    if (
+        request.method == "GET"
+        and response.status_code == 200
+        and path not in UNCACHED_PATHS
+        and path not in DOCS_PATHS
+        and "set-cookie" not in response.headers
+    ):
+        response.headers.setdefault(
+            "Cache-Control", SNAPSHOT_CACHE if using_snapshot() else CDN_CACHE
+        )
+    return response
+
+
 # --- Cabeceras -------------------------------------------------------------
 
 # Hoja de estilos y tipografías se sirven desde el propio dominio: ya no se

@@ -20,6 +20,20 @@
     {% block head_extra %}{% endblock %}
 
     <script nonce="{{ csp_nonce }}">
+      // El idioma va en la URL porque la CDN guarda una copia por dirección.
+      // Aquí se recuerda el elegido, y quien prefirió inglés y llega por un
+      // enlace sin idioma pasa a su versión.
+      (() => {
+        const url = new URL(window.location.href);
+        if (url.searchParams.has('lang')) {
+          document.cookie = 'twf_lang={{ lang }}; max-age=31536000; path=/; samesite=lax';
+        } else if (/(?:^|; )twf_lang=en(?:;|$)/.test(document.cookie)) {
+          url.searchParams.set('lang', 'en');
+          window.location.replace(url);
+        }
+      })();
+    </script>
+    <script nonce="{{ csp_nonce }}">
       // Se aplica antes de pintar para que no haya destello blanco en modo noche.
       // localStorage lanza una excepción si el navegador bloquea el
       // almacenamiento: sin el try, el script moría y el tema no se aplicaba.
