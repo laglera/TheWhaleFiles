@@ -108,6 +108,11 @@ DATABASE_URL = with_snapshot_fallback(resolve_database_url())
 _ENGINE_CACHE: dict[str, object] = {}
 
 
+def using_snapshot() -> bool:
+    """Si esta instancia arrancó con la copia porque la base no respondía."""
+    return "thewhalefiles-snapshot.db" in DATABASE_URL
+
+
 def get_engine(database_url: str = DATABASE_URL):
     if database_url in _ENGINE_CACHE:
         return _ENGINE_CACHE[database_url]

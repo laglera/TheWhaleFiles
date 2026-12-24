@@ -35,7 +35,7 @@ from app.prices import value_derivatives, value_holdings
 from app.profiles import clean_author
 from app.runtime import is_serverless, utcnow
 from app.scheduler import polling_enabled, start_polling_loop, stop_polling_loop
-from app.security import rate_limit_middleware, require_admin, security_headers_middleware
+from app.security import cache_headers_middleware, rate_limit_middleware, require_admin, security_headers_middleware
 from app.sources import poll_official_sources
 
 logging.basicConfig(
@@ -95,6 +95,8 @@ app = FastAPI(title="TheWhaleFiles", version="0.1.0", lifespan=lifespan)
 # Límite por IP en la API. Se registra antes que las cabeceras para que éstas
 # lo envuelvan: un 429 también lleva su CSP.
 app.middleware("http")(rate_limit_middleware)
+# Caché en la CDN de las páginas públicas.
+app.middleware("http")(cache_headers_middleware)
 # Cabeceras de seguridad y nonce de CSP para los scripts en línea.
 app.middleware("http")(security_headers_middleware)
 # El último añadido envuelve a todos: la petición llega ya como GET.
@@ -493,10 +495,13 @@ LANG_COOKIE = "twf_lang"
 
 
 def resolve_lang(request: Request, lang: Optional[str]) -> str:
-    """El parámetro `?lang=` manda; si no, la cookie; si no, español."""
-    if lang:
-        return normalise_lang(lang)
-    return normalise_lang(request.cookies.get(LANG_COOKIE, DEFAULT_LANG))
+    """El idioma sale sólo de la URL: `?lang=`, y si no, español.
+
+    La CDN guarda una respuesta por URL, sin mirar cookies: si la misma
+    dirección saliera en dos idiomas, quien llegara después vería el del
+    primero. La preferencia guardada la aplica el navegador (base.html).
+    """
+    return normalise_lang(lang or DEFAULT_LANG)
 
 
 def scope_url(request: Request, category: str) -> str:
@@ -571,9 +576,8 @@ def render(
         "csp_nonce": getattr(request.state, "csp_nonce", ""),
     }
     # La petición va primero: la firma antigua está deprecada en Starlette.
-    response = templates.TemplateResponse(request, template, context)
-    response.set_cookie(LANG_COOKIE, lang, max_age=60 * 60 * 24 * 365, samesite="lax")
-    return response
+    # Sin Set-Cookie: una respuesta que lo lleva no entra en la caché de la CDN.
+    return templates.TemplateResponse(request, template, context)
 
 
 # Lo que el dataset del Congreso deja en la columna de partido cuando no lo
@@ -1586,7 +1590,10 @@ def wants_json(request: Request) -> bool:
 
 
 def error_page(request: Request, status_code: int) -> Any:
-    lang = resolve_lang(request, None)
+    # Los errores no se cachean, así que aquí sí se puede mirar la cookie.
+    lang = normalise_lang(
+        request.query_params.get("lang") or request.cookies.get(LANG_COOKIE, DEFAULT_LANG)
+    )
     t = get_translations(lang)
     key = "error_404" if status_code == 404 else "error_generic"
     return templates.TemplateResponse(

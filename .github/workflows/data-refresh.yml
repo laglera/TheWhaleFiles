@@ -5,10 +5,10 @@ name: Refresco de datos
 # último comando lanzado a mano desde un portátil.
 on:
   schedule:
-    # Cada seis horas. Las fuentes oficiales publican por lotes; bajar de aquí
-    # sólo gasta ancho de banda, porque la latencia real la marca cuándo publica
-    # la fuente, no cada cuánto preguntamos.
-    - cron: "0 */6 * * *"
+    # Una vez al día. Las fuentes oficiales publican por lotes, y cada pasada
+    # relee buena parte de la base: con cuatro al día se agotó la cuota mensual
+    # gratuita de Neon y la web se quedó sin datos.
+    - cron: "17 5 * * *"
   workflow_dispatch:
     inputs:
       repair_dates:

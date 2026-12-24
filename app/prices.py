@@ -75,9 +75,9 @@ MINOR_UNITS = {"GBP": ("GBP", 1), "GBp": ("GBP", 100), "GBX": ("GBP", 100),
                "ZAc": ("ZAR", 100), "ZAC": ("ZAR", 100), "ILA": ("ILS", 100)}
 
 # Una cotización más vieja que esto se marca en la ficha: el refresco corre cada
-# seis horas, así que pasado un día es que ha fallado y el valor ya no es el
+# veinticuatro horas, así que pasados dos días es que ha fallado y el valor ya no es el
 # del mercado.
-STALE_AFTER = timedelta(hours=float(os.getenv("PRICE_STALE_HOURS", "24")))
+STALE_AFTER = timedelta(hours=float(os.getenv("PRICE_STALE_HOURS", "48")))
 
 
 def normalise_currency(raw: Optional[str]) -> tuple[str, Decimal]:
