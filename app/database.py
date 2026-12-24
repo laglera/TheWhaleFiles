@@ -1,14 +1,20 @@
 from __future__ import annotations
 
+import gzip
 import logging
 import os
+import shutil
+import tempfile
 from collections.abc import Generator
+from pathlib import Path
 
 from sqlalchemy import bindparam, create_engine, event
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import NullPool, StaticPool
 
 from app.models import Base, Politician
+from app.runtime import is_serverless
 
 LOGGER = logging.getLogger(__name__)
 
@@ -60,7 +66,45 @@ def resolve_database_url(raw: str | None = None) -> str:
     return url
 
 
-DATABASE_URL = resolve_database_url()
+# Copia de sólo consulta que viaja con el despliegue, sin tablas de usuarios.
+SNAPSHOT_PATH = Path(__file__).resolve().parent / "data" / "snapshot.db.gz"
+
+
+def unpack_snapshot() -> str:
+    """Descomprime la copia en el directorio temporal y devuelve su URL.
+
+    Es lo único escribible en serverless. Se descomprime aparte y se renombra
+    al final para que nadie abra un fichero a medias.
+    """
+    target = Path(tempfile.gettempdir()) / "thewhalefiles-snapshot.db"
+    if not target.exists():
+        with tempfile.NamedTemporaryFile(dir=target.parent, delete=False) as partial:
+            with gzip.open(SNAPSHOT_PATH, "rb") as source:
+                shutil.copyfileobj(source, partial)
+        os.replace(partial.name, target)
+    return f"sqlite:///{target}"
+
+
+def with_snapshot_fallback(url: str) -> str:
+    """La base configurada o, si en serverless no contesta, la copia.
+
+    Al agotar la cuota mensual, Neon rechaza las conexiones y la web entera
+    respondía 500. Se comprueba en cada arranque en frío: cuando la base vuelve,
+    la web vuelve a ella sola. Fuera de serverless (ingesta, GitHub Actions) el
+    error tiene que verse: allí escribir en una copia perdería los datos.
+    """
+    if not is_serverless() or url.startswith("sqlite") or not SNAPSHOT_PATH.exists():
+        return url
+    probe = create_engine(url, poolclass=NullPool, connect_args={"connect_timeout": 5})
+    try:
+        with probe.connect():
+            return url
+    except OperationalError as error:
+        LOGGER.error("La base no responde; se sirve la copia incluida: %s", error.orig)
+        return unpack_snapshot()
+
+
+DATABASE_URL = with_snapshot_fallback(resolve_database_url())
 _ENGINE_CACHE: dict[str, object] = {}
 
 
