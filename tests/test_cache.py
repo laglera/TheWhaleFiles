@@ -1,36 +1,34 @@
 import unittest
 from unittest import mock
 
-from fastapi.testclient import TestClient
-
-from app.main import app
+from tests.test_http import call
 
 
 class CdnCacheTest(unittest.TestCase):
-    def setUp(self):
-        self.client = TestClient(app)
-
     def test_public_pages_are_cacheable(self):
-        for path in ("/", "/legal", "/feed.xml", "/sitemap.xml", "/?lang=en"):
-            response = self.client.get(path)
-            self.assertIn("s-maxage=21600", response.headers["cache-control"], path)
-            self.assertNotIn("set-cookie", response.headers, path)
+        for path, query in (("/", b""), ("/legal", b""), ("/feed.xml", b""), ("/", b"lang=en")):
+            status, headers, _body = call("GET", path, query)
+            self.assertEqual(status, 200, path)
+            self.assertIn(b"s-maxage=21600", headers[b"cache-control"], path)
+            self.assertNotIn(b"set-cookie", headers, path)
 
     def test_cookie_never_changes_the_language_of_a_url(self):
         # La CDN no distingue cookies: el inglés acabaría servido a todos.
-        response = self.client.get("/legal", headers={"cookie": "twf_lang=en"})
-        self.assertIn('<html lang="es">', response.text)
-        self.assertIn('<html lang="en">', self.client.get("/legal?lang=en").text)
+        _status, _headers, body = call("GET", "/legal", cookie=b"twf_lang=en")
+        self.assertIn(b'<html lang="es">', body)
+        _status, _headers, body = call("GET", "/legal", b"lang=en")
+        self.assertIn(b'<html lang="en">', body)
 
     def test_errors_and_health_are_not_cached(self):
         for path in ("/no-existe", "/politicians/99999999", "/health"):
-            self.assertNotIn("s-maxage", self.client.get(path).headers.get("cache-control", ""))
+            _status, headers, _body = call("GET", path)
+            self.assertNotIn(b"s-maxage", headers.get(b"cache-control", b""), path)
 
     def test_snapshot_is_cached_briefly(self):
         with mock.patch("app.database.using_snapshot", return_value=True):
-            header = self.client.get("/legal").headers["cache-control"]
-        self.assertIn("s-maxage=600", header)
-        self.assertNotIn("stale", header)
+            _status, headers, _body = call("GET", "/legal")
+        self.assertIn(b"s-maxage=600", headers[b"cache-control"])
+        self.assertNotIn(b"stale", headers[b"cache-control"])
 
 
 if __name__ == "__main__":

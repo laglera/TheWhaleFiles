@@ -5,7 +5,7 @@ import asyncio
 import unittest
 
 
-def call(method, path, query=b""):
+def call(method, path, query=b"", cookie=None):
     """Una petición completa contra la aplicación ASGI; devuelve (estado, cuerpo)."""
     from app.main import app
 
@@ -21,7 +21,7 @@ def call(method, path, query=b""):
         "path": path,
         "raw_path": path.encode(),
         "query_string": query,
-        "headers": [(b"host", b"testserver")],
+        "headers": [(b"host", b"testserver")] + ([(b"cookie", cookie)] if cookie else []),
     }
     sent = []
 
